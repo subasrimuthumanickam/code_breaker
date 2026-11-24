@@ -2,10 +2,7 @@
 
 import { Platform } from 'react-native';
 
-// Your server runs on port 4000 (server.js: process.env.PORT || 4000).
-// - browser (Expo web)  : localhost
-// - Android emulator    : 10.0.2.2
-// - real phone          : put your PC's WiFi IP here, e.g. 'http://192.168.1.5:4000'
+
 const PHONE_IP = ''; // <- fill this only when testing on a real phone
 
 const HOST = PHONE_IP

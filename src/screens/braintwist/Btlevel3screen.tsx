@@ -12,12 +12,7 @@ import { Icon } from './Art';
 import BTSkipRiddle from './BTSkipRiddle';
 import { play } from './BTSound';
 
-/**
- * Level 3 - spot the differences, put + and − between 1 2 3.
- * GARDEN THEME (matches Level 1): blue sky, trees, fence, sprout, bookshelf, meadow, compact wooden bottom bar.
- * Clue: frontend -> POST /level3/clue -> backend saves the view in MySQL -> JSON back.
- * After a correct answer (or a skip) the screen goes straight to the next level: no "Level complete" modal.
- */
+
 
 const NAVY = '#132f70', CREAM = '#faf0e2', K = '#1d1d1d', GREEN = '#3ec75a';
 const SERIF: any = Platform.select({ web: '"Playfair Display",Georgia,"Times New Roman",serif', ios: 'Georgia-Italic', default: 'serif' });

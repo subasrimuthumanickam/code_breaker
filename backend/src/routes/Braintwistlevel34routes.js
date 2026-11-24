@@ -1,5 +1,4 @@
-// backend/src/routes/Braintwistlevel34routes.js
-// mounted at /api/braintwist/level34  ->  /start, /answer, /hint, /skip, /reward
+
 const express = require('express');
 const router = express.Router();
 const db = require('../data/level34Db');

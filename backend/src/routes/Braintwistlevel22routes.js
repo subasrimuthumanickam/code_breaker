@@ -1,16 +1,15 @@
 
 const express = require("express");
 const router = express.Router();
-const db = require("../db"); // mysql2/promise pool. Use the SAME import as your Level 21 route.
+const db = require("../db");
 
-
-const STRICT_ORDER = true; // true: left kid first, then middle, then right. false: any order
+const STRICT_ORDER = true; 
 const REWARD_COINS = 75;
 const MAX_MOVES = 6;
 
 const QUESTION = "Give them apples, but never leave the plate empty.";
 
-// shown in the HINTS popup (the backend sends it, the frontend does not hardcode it)
+
 const HINT_TEXT =
   "Don't take the last apple alone. Take the last apple together with the plate and give it to the third kid.";
 

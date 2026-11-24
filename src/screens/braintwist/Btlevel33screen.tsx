@@ -8,8 +8,6 @@ import {
   RoomBackground, LevelSign, HintPill, QuestionCard, OptionRow, BottomBar,
 } from './Btlevel33art';
 
-/* ===================== API (inline, no extra file) ===================== */
-// web na localhost; phone na PC IP (http://192.168.x.x:4000); Android emulator na http://10.0.2.2:4000
 const HOST = 'http://localhost:4000';
 const API_BASE = `${HOST}/api/braintwist/level33`;
 

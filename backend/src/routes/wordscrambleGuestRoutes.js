@@ -1,12 +1,4 @@
-// backend/src/routes/wordscrambleGuestRoutes.js
-//
-// POST /api/wordscramble/guest
-//   body:     { nickname: "Guest1234" }
-//   response: { success: true, guest: { name: "Guest1234" } }
-//
-// Saves the guest nickname in MySQL (table ws_guests, created automatically).
-// Guests do NOT get a `player` account, so they never appear on the leaderboard
-// and never touch the real players' stats.
+
 
 const db = require("../db");
 

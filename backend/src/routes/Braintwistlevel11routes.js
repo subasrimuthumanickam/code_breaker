@@ -8,7 +8,7 @@ const pool = require("../db");
 
 const { LEVEL, SCHEMA, isCorrect, normalize, starsFor } = require("../data/level11Db");
 
-/* ---------- hints balance (CHANGE if your table/column names differ) ---------- */
+
 const PLAYERS_TABLE = "bt_players";
 const HINTS_COLUMN = "hints";
 

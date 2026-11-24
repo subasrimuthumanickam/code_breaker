@@ -1,50 +1,45 @@
 
 const db = require("../db");
 
-const LEVEL = 14;
+const LEVEL = 19;
 
 const one = async (sql, params = []) => {
   const [rows] = await db.query(sql, params);
   return rows[0] || null;
 };
 
-
-
 const ready = (async () => {
   await db.query(`
-    CREATE TABLE IF NOT EXISTS bt_level14_sessions (
+    CREATE TABLE IF NOT EXISTS bt_level19_sessions (
       id INT AUTO_INCREMENT PRIMARY KEY,
       player_id INT NOT NULL,
       status VARCHAR(20) NOT NULL DEFAULT 'in_progress',
-      taps INT NOT NULL DEFAULT 0,
       attempts INT NOT NULL DEFAULT 0,
       seconds INT NOT NULL DEFAULT 0,
       hints_used INT NOT NULL DEFAULT 0,
       started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       completed_at DATETIME NULL,
-      INDEX idx_l14_player (player_id)
+      INDEX idx_l19_player (player_id)
     )
   `);
 
   await db.query(`
-    CREATE TABLE IF NOT EXISTS bt_level14_actions (
+    CREATE TABLE IF NOT EXISTS bt_level19_actions (
       id INT AUTO_INCREMENT PRIMARY KEY,
       session_id INT NOT NULL,
       action VARCHAR(30) NOT NULL,
       is_correct TINYINT(1) NOT NULL DEFAULT 0,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      INDEX idx_l14_session (session_id)
+      INDEX idx_l19_session (session_id)
     )
   `);
 
-  console.log('[BrainTwist L14] tables ready');
+  console.log('[BrainTwist L19] tables ready');
 })().catch((err) =>
-  console.error('[BrainTwist L14] could not create tables:', err.message)
+  console.error('[BrainTwist L19] could not create tables:', err.message)
 );
 
-/* ---------------------------------------------------------
-   PLAYER / HINTS
---------------------------------------------------------- */
+/* ---------- PLAYER / HINTS ---------- */
 
 const getPlayer = (playerId) =>
   one('SELECT id, hints FROM bt_players WHERE id = ?', [playerId]);
@@ -68,51 +63,31 @@ const addHints = async (playerId, amount) => {
   return getHints(playerId);
 };
 
-/* ---------------------------------------------------------
-   SESSIONS
---------------------------------------------------------- */
+/* ---------- SESSIONS ---------- */
 
 const SELECT_SESSION = `SELECT s.*, TIMESTAMPDIFF(SECOND, s.started_at, NOW()) AS elapsed
-                        FROM bt_level14_sessions s`;
+                        FROM bt_level19_sessions s`;
 
 const getSession = (sessionId, playerId) =>
   one(`${SELECT_SESSION} WHERE s.id = ? AND s.player_id = ?`, [sessionId, playerId]);
 
 const createSession = async (playerId) => {
-  const [r] = await db.query('INSERT INTO bt_level14_sessions (player_id) VALUES (?)', [playerId]);
+  const [r] = await db.query('INSERT INTO bt_level19_sessions (player_id) VALUES (?)', [playerId]);
   return one(`${SELECT_SESSION} WHERE s.id = ?`, [r.insertId]);
 };
 
 const abandonActive = (playerId) =>
   db.query(
-    "UPDATE bt_level14_sessions SET status = 'abandoned', completed_at = NOW() WHERE player_id = ? AND status = 'in_progress'",
+    "UPDATE bt_level19_sessions SET status = 'abandoned', completed_at = NOW() WHERE player_id = ? AND status = 'in_progress'",
     [playerId]
   );
 
-/* ---------------------------------------------------------
-   ACTIONS  (state is rebuilt from the valid actions)
---------------------------------------------------------- */
+/* ---------- ACTIONS ---------- */
 
-// { open, giraffeIn } after replaying every valid action of this game
-const getState = async (sessionId) => {
-  const [rows] = await db.query(
-    'SELECT action FROM bt_level14_actions WHERE session_id = ? AND is_correct = 1 ORDER BY id ASC',
-    [sessionId]
-  );
-  let open = false;
-  let giraffeIn = false;
-  for (const { action } of rows) {
-    if (action === 'open_fridge') open = true;
-    else if (action === 'giraffe_in') giraffeIn = true;
-    else if (action === 'close_fridge') open = false;
-  }
-  return { open, giraffeIn };
-};
-
-// wrong actions so far (used for attempts / stars)
+// wrong actions so far (water taps) -> used for attempts / stars
 const countWrong = async (sessionId) => {
   const row = await one(
-    'SELECT COUNT(*) AS n FROM bt_level14_actions WHERE session_id = ? AND is_correct = 0',
+    'SELECT COUNT(*) AS n FROM bt_level19_actions WHERE session_id = ? AND is_correct = 0',
     [sessionId]
   );
   return row ? Number(row.n) || 0 : 0;
@@ -120,30 +95,27 @@ const countWrong = async (sessionId) => {
 
 const recordAction = async (sessionId, action, valid) => {
   await db.query(
-    'INSERT INTO bt_level14_actions (session_id, action, is_correct) VALUES (?, ?, ?)',
+    'INSERT INTO bt_level19_actions (session_id, action, is_correct) VALUES (?, ?, ?)',
     [sessionId, action, valid ? 1 : 0]
   );
-  await db.query('UPDATE bt_level14_sessions SET taps = taps + 1 WHERE id = ?', [sessionId]);
 };
 
 const markHintUsed = (sessionId) =>
-  db.query('UPDATE bt_level14_sessions SET hints_used = hints_used + 1 WHERE id = ?', [sessionId]);
+  db.query('UPDATE bt_level19_sessions SET hints_used = hints_used + 1 WHERE id = ?', [sessionId]);
 
 const completeSession = (sessionId, attempts, seconds) =>
   db.query(
-    "UPDATE bt_level14_sessions SET status = 'completed', attempts = ?, seconds = ?, completed_at = NOW() WHERE id = ?",
+    "UPDATE bt_level19_sessions SET status = 'completed', attempts = ?, seconds = ?, completed_at = NOW() WHERE id = ?",
     [attempts, seconds, sessionId]
   );
 
 const skipSession = (sessionId) =>
   db.query(
-    "UPDATE bt_level14_sessions SET status = 'skipped', completed_at = NOW() WHERE id = ?",
+    "UPDATE bt_level19_sessions SET status = 'skipped', completed_at = NOW() WHERE id = ?",
     [sessionId]
   );
 
-/* ---------------------------------------------------------
-   PROGRESS
---------------------------------------------------------- */
+/* ---------- PROGRESS ---------- */
 
 const saveProgress = async (playerId, score, stars, attempts) => {
   const found = await one(
@@ -205,7 +177,6 @@ module.exports = {
   getSession,
   createSession,
   abandonActive,
-  getState,
   countWrong,
   recordAction,
   markHintUsed,

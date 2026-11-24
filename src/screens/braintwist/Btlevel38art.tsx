@@ -7,7 +7,7 @@ import {F} from './BTShared';
 
 const NAVY='#10245e',CREAM='#fbf6e9';
 
-/* ---------- notebook card with the riddle ---------- */
+
 export const RiddleCard=({lines,title,children}:any)=><View style={s.paper}>
   <View style={s.holes}>{Array.from({length:8},(_,i)=><View key={i} style={s.hole}/>)}</View>
   {lines.map((l:string,i:number)=><Text key={i} style={s.rt}>{l}</Text>)}
@@ -15,7 +15,7 @@ export const RiddleCard=({lines,title,children}:any)=><View style={s.paper}>
   {children}
 </View>;
 
-/* ---------- the dashes row (letters typed show above it) ---------- */
+
 export const Dashes=({text,overlay}:any)=><View style={s.dwrap}>
   <View style={s.typedBox}><Text style={s.typed}>{text}</Text>{overlay}</View>
   <View style={s.dashRow}>{Array.from({length:10},(_,i)=><View key={i} style={s.dash}/>)}</View>

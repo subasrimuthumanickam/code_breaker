@@ -5,8 +5,7 @@ import Svg, { Rect, Circle, Ellipse, Path, Line, Text as SvgText } from 'react-n
 
 const PURPLE = '#2b2a6b';
 
-/* ---------- the six pictures: can, you, be, ready, at, five ---------- */
-// every picture is drawn in a 100 x 100 box and scaled to size s
+
 
 type P = { s: number };
 

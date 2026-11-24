@@ -1,8 +1,7 @@
 
 import { Platform } from 'react-native';
 
-// Web browser / iOS simulator -> localhost | Android emulator -> 10.0.2.2
-// Real phone -> set EXPO_PUBLIC_API_URL=http://<PC-LAN-IP>:4000/api/braintwist
+
 const HOST = Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? `http://${HOST}:4000/api/braintwist`;
 

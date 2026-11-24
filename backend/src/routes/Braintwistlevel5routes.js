@@ -6,11 +6,7 @@ const r = express.Router();
 
 const LAST_STAGE = 3;
 
-// target = what the player must tap (always the apples).
-// Screen 1: 12 apples, no tomato
-// Screen 2: 8 apples, no tomato
-// Screen 3: 8 apples + 1 tomato (trap). Tapping the tomato = wrong + the WHOLE screen
-//           resets (tapped apples come back) and everything is rearranged.
+
 const STAGES = {
   1: { title: 'Tap the apples', hint: 'Tap every apple', target: 'apple', apple: 12, tomato: 0,
        rearrange: false, right: 'Nice! Now look carefully...' },

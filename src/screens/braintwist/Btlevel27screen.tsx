@@ -10,6 +10,9 @@ import {startLevel27,answerLevel27,hintLevel27,skipLevel27,rewardLevel27,Level27
 
 const FONT:any=Platform.select({ios:'Chalkboard SE',android:'sans-serif-condensed',default:'sans-serif'});
 
+// the one and only hint for this level
+const HINT_TEXT='Look carefully at the numbers and letters here.';
+
 type Props={
   playerId:number;
   hints?:number;
@@ -119,7 +122,7 @@ export default function BTLevel27Screen({playerId,hints=0,setHints,onExit,onComp
     }finally{busy.current=false}
   };
 
-  // magnifier: costs 25, backend sends the next clue
+  // magnifier: costs 25, the popup always shows the one fixed hint
   const onHint=async()=>{
     if(done||!view||busy.current)return;
     setConfirmSkip(false);
@@ -127,7 +130,7 @@ export default function BTLevel27Screen({playerId,hints=0,setHints,onExit,onComp
     try{
       const r=await hintLevel27({sessionId:view.sessionId,playerId});
       if(typeof r.hints==='number'&&setHints)setHints(r.hints);
-      setClues(c=>c.includes(r.clue)?c:[...c,r.clue]);
+      setClues([HINT_TEXT]);
       setClueOpen(true);
     }catch(e:any){
       if(e.status===400&&clues.length)setClueOpen(true);

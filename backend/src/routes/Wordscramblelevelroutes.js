@@ -1,6 +1,4 @@
-// Run once from the backend folder:
-//   node src/utils/seedWordScrambleLevels.js
-// Safe to re-run: existing levels are updated, not duplicated.
+
 
 const db = require("../db");
 

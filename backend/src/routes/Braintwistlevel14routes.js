@@ -1,35 +1,37 @@
 
 const express = require('express');
-const L14 = require('../data/level14Db');
+const L19 = require('../data/level14Db');
 
 const r = express.Router();
 
-const LEVEL = L14.LEVEL;
+const LEVEL = L19.LEVEL;
 const NEXT_LEVEL = LEVEL + 1;
 const COST_SKIP = 50;
 const REWARD_VIDEO = 75;
 
-const TITLE = 'Put the giraffe into the fridge.';
-const ACTIONS = ['open_fridge', 'giraffe_in', 'close_fridge'];
+const TITLE = 'Stop the fire before it burns down everything!';
+const ACTIONS = ['water', 'valve_off'];
 
-const HINT_TEXT = 'Sometimes, the biggest things fit into the smallest spaces. Think outside the box!';
+// the hints shown in the HINTS popup (change them here only)
+const HINTS = [
+  'The water has no use.',
+  'Drag the screen to the right and find the valve.',
+];
 
-// score from the number of wrong actions + the final one
+// score from the number of wrong taps (water) + the final one
 const grade = (attempts) => {
   if (attempts <= 1) return { score: 300, stars: 3 };
   if (attempts <= 3) return { score: 200, stars: 2 };
   return { score: 100, stars: 1 };
 };
 
-/* ---------------------------------------------------------
-   HELPERS
---------------------------------------------------------- */
+/* ---------- HELPERS ---------- */
 
 const handle = (fn) => async (req, res) => {
   try {
     await fn(req, res);
   } catch (err) {
-    console.error('[BrainTwist L14 Error]', req.method, req.originalUrl, err);
+    console.error('[BrainTwist L19 Error]', req.method, req.originalUrl, err);
     if (!res.headersSent) {
       res.status(500).json({ success: false, error: 'server_error', message: err.message });
     }
@@ -45,7 +47,7 @@ const bad = (res, status, error, message) =>
   res.status(status).json({ success: false, error, message });
 
 r.use(async (req, res, next) => {
-  await L14.ready;
+  await L19.ready;
   next();
 });
 
@@ -58,7 +60,7 @@ const openSession = async (req, res) => {
     return null;
   }
 
-  const session = await L14.getSession(sessionId, playerId);
+  const session = await L19.getSession(sessionId, playerId);
   if (!session) {
     bad(res, 404, 'no_session', 'Session not found');
     return null;
@@ -73,25 +75,23 @@ const openSession = async (req, res) => {
 
 const tryUnlock = async (playerId, attempts) => {
   try {
-    await L14.unlockNext(playerId, attempts);
+    await L19.unlockNext(playerId, attempts);
   } catch (err) {
-    console.error('[BrainTwist L14] could not unlock next level:', err.message);
+    console.error('[BrainTwist L19] could not unlock next level:', err.message);
   }
 };
 
-/* ---------------------------------------------------------
-   POST /start   body: { playerId }
---------------------------------------------------------- */
+/* ---------- POST /start   body: { playerId } ---------- */
 
 r.post('/start', handle(async (req, res) => {
   const playerId = toId(req.body && req.body.playerId);
   if (!playerId) return bad(res, 400, 'playerId_required', 'playerId is required');
 
-  const player = await L14.getPlayer(playerId);
+  const player = await L19.getPlayer(playerId);
   if (!player) return bad(res, 404, 'no_player', 'Player not found');
 
-  await L14.abandonActive(playerId);
-  const session = await L14.createSession(playerId);
+  await L19.abandonActive(playerId);
+  const session = await L19.createSession(playerId);
 
   res.json({
     success: true,
@@ -99,15 +99,14 @@ r.post('/start', handle(async (req, res) => {
     level: LEVEL,
     status: session.status,
     title: TITLE,
-    state: { open: false, giraffeIn: false },
     hints: Number(player.hints) || 0,
   });
 }));
 
-/* ---------------------------------------------------------
-   POST /action   body: { sessionId, playerId, action }
-   action = open_fridge | giraffe_in | close_fridge
---------------------------------------------------------- */
+/* ---------- POST /action   body: { sessionId, playerId, action } ----------
+   action = water     -> useless, counts as a wrong try
+   action = valve_off -> closes the gas valve = level solved
+------------------------------------------------------------------------- */
 
 r.post('/action', handle(async (req, res) => {
   const action = String((req.body && req.body.action) || '');
@@ -117,45 +116,31 @@ r.post('/action', handle(async (req, res) => {
   if (!ctx) return;
   const { session, sessionId, playerId } = ctx;
 
-  const state = await L14.getState(sessionId);
-
-  // giraffe can only go in when the door is open and it is not already inside
-  if (action === 'giraffe_in' && (!state.open || state.giraffeIn)) {
-    await L14.recordAction(sessionId, action, false);
+  if (action === 'water') {
+    await L19.recordAction(sessionId, action, false);
     return res.json({
       success: true,
       correct: false,
       completed: false,
-      message: state.giraffeIn ? 'The giraffe is already inside!' : 'The fridge door is closed.',
-      state,
+      message: 'The water has no use.',
     });
   }
 
-  await L14.recordAction(sessionId, action, true);
+  // valve_off -> solved
+  await L19.recordAction(sessionId, action, true);
 
-  const next = { ...state };
-  if (action === 'open_fridge') next.open = true;
-  if (action === 'giraffe_in') next.giraffeIn = true;
-  if (action === 'close_fridge') next.open = false;
-
-  // solved: door closed with the giraffe inside
-  const solved = action === 'close_fridge' && state.open && state.giraffeIn;
-  if (!solved) {
-    return res.json({ success: true, correct: true, completed: false, state: next });
-  }
-
-  const attempts = (await L14.countWrong(sessionId)) + 1;
+  const attempts = (await L19.countWrong(sessionId)) + 1;
   const seconds = Number(session.elapsed) || 0;
   const { score, stars } = grade(attempts);
 
-  await L14.completeSession(sessionId, attempts, seconds);
+  await L19.completeSession(sessionId, attempts, seconds);
 
   let progressSaved = false;
   try {
-    await L14.saveProgress(playerId, score, stars, attempts);
+    await L19.saveProgress(playerId, score, stars, attempts);
     progressSaved = true;
   } catch (err) {
-    console.error('[BrainTwist L14] could not save progress:', err.message);
+    console.error('[BrainTwist L19] could not save progress:', err.message);
   }
   await tryUnlock(playerId, attempts);
 
@@ -163,46 +148,46 @@ r.post('/action', handle(async (req, res) => {
     success: true,
     correct: true,
     completed: true,
-    message: 'The giraffe is in the fridge!',
-    state: next,
+    message: 'The valve is closed. Fire is out!',
     score,
     stars,
     attempts,
     seconds,
     progressSaved,
     next: NEXT_LEVEL,
-    hints: await L14.getHints(playerId),
+    hints: await L19.getHints(playerId),
   });
 }));
 
-/* ---------------------------------------------------------
-   POST /hint   body: { sessionId, playerId }   (free)
---------------------------------------------------------- */
+/* ---------- POST /hint   body: { sessionId, playerId }   (free) ---------- */
 
 r.post('/hint', handle(async (req, res) => {
   const ctx = await openSession(req, res);
   if (!ctx) return;
   const { sessionId, playerId } = ctx;
 
-  // clue is free: no hints are spent
-  await L14.markHintUsed(sessionId);
+  await L19.markHintUsed(sessionId);
 
-  res.json({ success: true, text: HINT_TEXT, hints: await L14.getHints(playerId), cost: 0 });
+  res.json({
+    success: true,
+    texts: HINTS,
+    text: HINTS.join(' '),
+    hints: await L19.getHints(playerId),
+    cost: 0,
+  });
 }));
 
-/* ---------------------------------------------------------
-   POST /skip   body: { sessionId, playerId }   (costs 50 hints)
---------------------------------------------------------- */
+/* ---------- POST /skip   body: { sessionId, playerId }   (costs 50 hints) ---------- */
 
 r.post('/skip', handle(async (req, res) => {
   const ctx = await openSession(req, res);
   if (!ctx) return;
   const { sessionId, playerId } = ctx;
 
-  const hints = await L14.spendHints(playerId, COST_SKIP);
+  const hints = await L19.spendHints(playerId, COST_SKIP);
   if (hints === null) return bad(res, 402, 'not_enough_hints', 'Not enough hints');
 
-  await L14.skipSession(sessionId);
+  await L19.skipSession(sessionId);
   await tryUnlock(playerId, 0);
 
   res.json({
@@ -219,31 +204,27 @@ r.post('/skip', handle(async (req, res) => {
   });
 }));
 
-/* ---------------------------------------------------------
-   POST /reward   body: { playerId, kind: 'video' }   (+75 hints)
---------------------------------------------------------- */
+/* ---------- POST /reward   body: { playerId, kind: 'video' }   (+75 hints) ---------- */
 
 r.post('/reward', handle(async (req, res) => {
   const playerId = toId(req.body && req.body.playerId);
   if (!playerId) return bad(res, 400, 'playerId_required', 'playerId is required');
   if (!req.body || req.body.kind !== 'video') return bad(res, 400, 'bad_kind', 'Unknown reward');
 
-  const player = await L14.getPlayer(playerId);
+  const player = await L19.getPlayer(playerId);
   if (!player) return bad(res, 404, 'no_player', 'Player not found');
 
-  const hints = await L14.addHints(playerId, REWARD_VIDEO);
+  const hints = await L19.addHints(playerId, REWARD_VIDEO);
   res.json({ success: true, added: REWARD_VIDEO, hints });
 }));
 
-/* ---------------------------------------------------------
-   GET /status/:playerId
---------------------------------------------------------- */
+/* ---------- GET /status/:playerId ---------- */
 
 r.get('/status/:playerId', handle(async (req, res) => {
   const playerId = toId(req.params.playerId);
   if (!playerId) return bad(res, 400, 'playerId_required', 'playerId is required');
 
-  const row = await L14.getProgress(playerId);
+  const row = await L19.getProgress(playerId);
 
   res.json({
     success: true,

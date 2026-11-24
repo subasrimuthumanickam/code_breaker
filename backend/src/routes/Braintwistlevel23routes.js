@@ -3,14 +3,11 @@ const express = require("express");
 const router = express.Router();
 const db = require("../db"); // same db import as Braintwistlevel22routes.js
 
-// Level 23 - tap the emoji faces in the order shown.
-// The server picks a random order for every session, stores it in MySQL,
-// and is the only one that decides if the tapped order is correct.
+
 const FACES = ["cool", "angry", "sick", "devil", "wink", "bandage", "star"];
 const REWARD_COINS = 75;
 
-// The hint is free (it never uses coins or the hint balance).
-// The text is sent by the backend, the frontend does not hardcode it.
+
 const HINT_TEXT =
   "Look at the instruction at the top: \"Tap them in order\". Tap the faces in the same order as the small faces shown there, from left to right.";
 

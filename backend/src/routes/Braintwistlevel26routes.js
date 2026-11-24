@@ -8,10 +8,6 @@ const HINT_COST = 25;
 const SKIP_COST = 50;
 const REWARD = 25;
 const START_HINTS = 2200;
-
-// ---------------------------------------------------------------------------
-// Level layout (what the screen reads as Level26View)
-// ---------------------------------------------------------------------------
 const SUN = { x: 0.5, y: 0.18, r: 0.09, margin: 0.02 };
 const BOUNDS = { minX: 0.17, maxX: 0.83, minY: 0.08, maxY: 0.45 };
 // 4 overlapping clouds hiding the sun (same look as the reference design)

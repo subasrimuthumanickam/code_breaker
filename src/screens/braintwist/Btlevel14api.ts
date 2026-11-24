@@ -1,7 +1,9 @@
 
-const BASE = 'http://localhost:4000/api/braintwist/level14';
+import { BT_API } from './config';
 
-export type Action = 'open_fridge' | 'giraffe_in' | 'close_fridge';
+const BASE = `${BT_API}/level14`;
+
+export type Action = 'water' | 'valve_off';
 
 async function post(path: string, body: object): Promise<any> {
   const res = await fetch(`${BASE}${path}`, {

@@ -1,8 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 
-/* ---------- the notebook-paper card used by level 31 ---------- */
-// spiral rings on top, cream paper, faint ruled lines behind the content
+
 
 const RING_COUNT = 9;
 

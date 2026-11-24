@@ -4,7 +4,6 @@ const db = require("../data/level32Db");
 const router = express.Router();
 
 const LETTERS = ["A", "B", "C", "D"];
-const HINT_COST = 25;
 const SKIP_COST = 50;
 
 async function ownSession(req, res) {
@@ -51,18 +50,12 @@ router.post("/answer", async (req, res) => {
   }
 });
 
-// hint: removes one wrong shadow for free. body: {sessionId, playerId, hidden:["B"]}
+// hint: free. The app always shows its own fixed hint text, so this only returns the balance.
 router.post("/hint", async (req, res) => {
   try {
     const own = await ownSession(req, res);
     if (!own) return;
-    const hidden = Array.isArray(req.body.hidden) ? req.body.hidden.map(String) : [];
-    const wrong = LETTERS.filter((l) => l !== own.s.correct_answer && !hidden.includes(l));
-    if (wrong.length <= 1)
-      return res.status(400).json({ success: false, error: "No more hints for this puzzle" });
-
-    const remove = wrong[Math.floor(Math.random() * wrong.length)];
-    res.json({ success: true, free: true, cost: 0, hints: await db.getHints(own.playerId), remove });
+    res.json({ success: true, free: true, cost: 0, hints: await db.getHints(own.playerId) });
   } catch (e) {
     console.error("[level32 /hint]", e);
     res.status(500).json({ success: false, error: e.message || "Could not use hint" });

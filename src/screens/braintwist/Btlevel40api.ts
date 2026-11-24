@@ -1,8 +1,7 @@
 
 import { Platform } from 'react-native';
 
-// Backend runs on port 4000 (server.js).
-// Web browser: localhost | Android emulator: 10.0.2.2 | Real phone: your PC's LAN IP (e.g. 192.168.1.5)
+
 const HOST = Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
 export const BASE_URL = `http://${HOST}:4000/api/braintwist/level40`;
 

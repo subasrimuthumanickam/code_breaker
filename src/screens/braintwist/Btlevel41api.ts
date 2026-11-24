@@ -1,8 +1,7 @@
 
 import { Platform } from 'react-native';
 
-// Web browser / iOS simulator -> localhost | Android emulator -> 10.0.2.2 | real phone -> set EXPO_PUBLIC_API_URL=http://<PC-LAN-IP>:4000
-// (use the SAME host:port that your other levels' api.ts uses; backend PORT is 4000)
+
 const HOST = Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
 export const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? `http://${HOST}:4000`;
 const ROOT = `${BASE_URL}/api/braintwist/level41`;

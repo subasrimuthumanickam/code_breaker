@@ -4,7 +4,7 @@ import { View, Text, Animated, Easing, StyleSheet } from 'react-native';
 
 const NAVY = '#1F2A5C';
 
-/* ---------- room background (same as Level 1, clean = no rug / no front plant) ---------- */
+
 const yoyo = (v: Animated.Value, ms: number) =>
   Animated.loop(
     Animated.sequence([

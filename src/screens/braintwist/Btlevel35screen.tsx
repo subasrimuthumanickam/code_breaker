@@ -1,4 +1,5 @@
 
+
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -32,8 +33,9 @@ const REWARD = 75;
 const CORRECT_ANSWER = '052';
 
 const NAVY = '#10245e';
-const WOOD = '#e8a45a';
-const WOOD_DARK = '#a8601f';
+
+// the one and only hint for this level
+const HINT_TEXT = 'Think about your hand when you play rock, paper, scissors.';
 
 type Props = {
   playerId: any;
@@ -43,55 +45,103 @@ type Props = {
   onComplete?: (r: any) => void;
 };
 
-/* ---------- room background (same theme as Level 1) ---------- */
-function Room() {
-  return (
-    <View style={r.room} pointerEvents="none">
-      <View style={r.wall} />
+// Level-3 theme background (colors sampled from the Level 3 screenshot)
+const Cloud = ({ style }: any) => (
+  <View style={[{ position: 'absolute', width: 80, height: 34 }, style]}>
+    <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 18, borderRadius: 9, backgroundColor: '#fff' }} />
+    <View style={{ position: 'absolute', bottom: 6, left: 10, width: 30, height: 24, borderRadius: 14, backgroundColor: '#fff' }} />
+    <View style={{ position: 'absolute', bottom: 6, left: 32, width: 34, height: 30, borderRadius: 17, backgroundColor: '#fff' }} />
+  </View>
+);
 
-      <View style={r.window}>
-        <View style={r.windowGlass}>
-          <View style={[r.cloud, { top: 30, left: 6, width: 34 }]} />
-          <View style={[r.cloud, { top: 62, left: 0, width: 24 }]} />
-        </View>
-      </View>
-      <View style={r.sill} />
+const Flower = ({ style }: any) => (
+  <View style={[{ position: 'absolute', width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }, style]}>
+    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffd33d' }} />
+  </View>
+);
 
-      <View style={r.plant}>
-        <View style={[r.leaf, { left: 4, height: 50, transform: [{ rotate: '-18deg' }] }]} />
-        <View style={[r.leaf, { left: 22, height: 62 }]} />
-        <View style={[r.leaf, { left: 40, height: 50, transform: [{ rotate: '18deg' }] }]} />
-        <View style={r.pot}>
-          <View style={r.eye} />
-          <View style={[r.eye, { marginLeft: 8 }]} />
-        </View>
-      </View>
+const Blade = ({ style }: any) => (
+  <View style={[{ position: 'absolute', width: 8, height: 22, borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: '#4fae35' }, style]} />
+);
 
-      <View style={r.picture}>
-        <View style={r.pictureSun} />
-      </View>
-
-      <View style={r.shelf}>
-        <View style={[r.book, { left: 10, height: 48, backgroundColor: '#3aa0e0' }]} />
-        <View style={[r.book, { left: 28, height: 52, backgroundColor: '#8a5fd6' }]} />
-        <View style={[r.book, { left: 10, top: 80, height: 40, backgroundColor: '#3a7fc4' }]} />
-        <View style={[r.book, { left: 28, top: 76, height: 44, backgroundColor: '#2fae9b' }]} />
-        <View style={[r.shelfBoard, { top: 62 }]} />
-        <View style={[r.shelfBoard, { top: 128 }]} />
-      </View>
-
-      <View style={r.cup} />
-
-      <View style={r.baseboard} />
-      <View style={r.floor}>
-        <View style={[r.plank, { top: '30%' }]} />
-        <View style={[r.plank, { top: '65%' }]} />
-      </View>
-
-      <View style={r.bush} />
+// little cream radish-creature with green leaves (bottom-left, behind the fence)
+const Sprout = ({ style }: any) => (
+  <View style={[{ position: 'absolute', width: 64, height: 80 }, style]}>
+    <View style={{ position: 'absolute', top: 0, left: 8, width: 22, height: 48, borderRadius: 14, backgroundColor: '#8fd36a', transform: [{ rotate: '-18deg' }] }} />
+    <View style={{ position: 'absolute', top: -4, left: 22, width: 24, height: 52, borderRadius: 14, backgroundColor: '#7ccb55' }} />
+    <View style={{ position: 'absolute', top: 0, right: 6, width: 22, height: 48, borderRadius: 14, backgroundColor: '#8fd36a', transform: [{ rotate: '18deg' }] }} />
+    <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 38, borderRadius: 19, backgroundColor: '#fbf3e3', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 12 }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#f6a3a8' }} />
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#f6a3a8' }} />
     </View>
-  );
-}
+  </View>
+);
+
+const Book = ({ c, h, w = 14 }: any) => (
+  <View style={{ width: w, height: h, backgroundColor: c, marginRight: 2, borderTopLeftRadius: 2, borderTopRightRadius: 2 }} />
+);
+
+const Meadow = () => (
+  <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <View style={{ flex: 1, backgroundColor: '#5cc0f5' }} />
+    {/* top bushes */}
+    <View style={{ position: 'absolute', top: -160, left: -90, width: 270, height: 230, borderRadius: 135, backgroundColor: '#5bbb43' }} />
+    <View style={{ position: 'absolute', top: -140, left: 20, width: 160, height: 170, borderRadius: 85, backgroundColor: '#66c64a' }} />
+    <View style={{ position: 'absolute', top: -160, right: -90, width: 300, height: 230, borderRadius: 150, backgroundColor: '#66c64a' }} />
+    <View style={{ position: 'absolute', top: -130, right: 40, width: 150, height: 150, borderRadius: 75, backgroundColor: '#5bbb43' }} />
+    {/* clouds */}
+    <Cloud style={{ top: 94, right: 14 }} />
+    <Cloud style={{ top: 452, left: -14, width: 74 }} />
+    {/* hills (big circles, only the top arc shows) */}
+    <View style={{ position: 'absolute', bottom: -500, left: -100, width: 800, height: 800, borderRadius: 400, backgroundColor: '#8bd653' }} />
+    <View style={{ position: 'absolute', bottom: -985, left: -400, width: 1200, height: 1200, borderRadius: 600, backgroundColor: '#6fcf3a' }} />
+    {/* fence */}
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 180, height: 74 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+        {Array.from({ length: 9 }).map((_, i) => (
+          <View key={i} style={{ width: 30, height: 74, backgroundColor: '#efbc73', borderTopLeftRadius: 15, borderTopRightRadius: 15, borderWidth: 2, borderColor: '#d9a050' }} />
+        ))}
+      </View>
+      <View style={{ position: 'absolute', top: 24, left: 0, right: 0, height: 10, backgroundColor: '#f4c27a', borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#d9a050' }} />
+      <View style={{ position: 'absolute', top: 50, left: 0, right: 0, height: 10, backgroundColor: '#f4c27a', borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#d9a050' }} />
+    </View>
+    {/* bookshelf with potted plant (right, in front of hills and fence) */}
+    <View style={{ position: 'absolute', right: 6, top: 262, width: 54, height: 56, alignItems: 'center' }}>
+      <View style={{ position: 'absolute', top: 0, left: 4, width: 18, height: 40, borderRadius: 10, backgroundColor: '#58b132', transform: [{ rotate: '-14deg' }] }} />
+      <View style={{ position: 'absolute', top: -14, left: 18, width: 20, height: 52, borderRadius: 10, backgroundColor: '#6fc842' }} />
+      <View style={{ position: 'absolute', top: 2, right: 2, width: 18, height: 40, borderRadius: 10, backgroundColor: '#81d24c', transform: [{ rotate: '14deg' }] }} />
+      <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 26, borderRadius: 4, backgroundColor: '#e58a3e' }} />
+    </View>
+    <View style={{ position: 'absolute', right: 0, top: 314, width: 68, height: 290, backgroundColor: '#d58a33', borderLeftWidth: 4, borderColor: '#e8a24a' }}>
+      <View style={{ position: 'absolute', top: 0, left: -4, right: 0, height: 14, backgroundColor: '#f2b862' }} />
+      <View style={{ position: 'absolute', top: 87, left: -4, right: 0, height: 12, backgroundColor: '#f2b862' }} />
+      <View style={{ position: 'absolute', top: 173, left: -4, right: 0, height: 12, backgroundColor: '#f2b862' }} />
+      <View style={{ position: 'absolute', top: 260, left: -4, right: 0, height: 14, backgroundColor: '#f2b862' }} />
+      <View style={{ position: 'absolute', top: 34, left: 6, flexDirection: 'row', alignItems: 'flex-end' }}>
+        <Book c="#2aa3a3" h={52} /><Book c="#f06fa8" h={58} /><Book c="#8a5cf0" h={50} />
+      </View>
+      <View style={{ position: 'absolute', top: 120, left: 6, flexDirection: 'row', alignItems: 'flex-end' }}>
+        <Book c="#e84a4a" h={50} /><Book c="#3a7bd5" h={44} w={12} /><Book c="#4fae35" h={56} w={18} />
+      </View>
+      <View style={{ position: 'absolute', top: 206, left: 6, flexDirection: 'row', alignItems: 'flex-end' }}>
+        <Book c="#ffd23f" h={46} /><Book c="#3a7bd5" h={58} w={18} /><Book c="#f08a3a" h={40} />
+      </View>
+    </View>
+
+    <Sprout style={{ bottom: 168, left: 8 }} />
+    {/* flowers & grass */}
+    <Flower style={{ bottom: 190, right: 14 }} />
+    <Flower style={{ bottom: 14, left: 100 }} />
+    <Flower style={{ bottom: 6, right: 100 }} />
+    <Blade style={{ bottom: 120, right: 22 }} />
+    <Blade style={{ bottom: 120, right: 34, height: 16 }} />
+    <Blade style={{ bottom: 6, left: 12 }} />
+    <Blade style={{ bottom: 6, left: 24, height: 16 }} />
+    <Blade style={{ bottom: 4, right: 40 }} />
+  </View>
+);
+
+
 
 export default function BTLevel35Screen({
   playerId,
@@ -103,7 +153,7 @@ export default function BTLevel35Screen({
   const [bulbs, setBulbs] = useState<number | null>(null);
   const [digits, setDigits] = useState('');
   const [note, setNote] = useState('');
-  const [hintText, setHintText] = useState('');
+  const [hintOpen, setHintOpen] = useState(false);
   const [done, setDone] = useState(false);
   const busy = useRef(false);
   const finished = useRef(false);
@@ -199,7 +249,7 @@ export default function BTLevel35Screen({
     try {
       const res = await bt35Hint(playerId);
       syncBalance(res.hints);
-      setHintText(res.hint.text);
+      setHintOpen(true); // the popup always shows HINT_TEXT
     } catch (e: any) {
       flash(e.message || 'Could not load hint');
     } finally {
@@ -245,7 +295,7 @@ export default function BTLevel35Screen({
 
   return (
     <View style={s.root}>
-      <Room />
+      <Meadow />
 
       <View style={s.topBar}>
         <View style={s.roundBtnRow}>
@@ -258,8 +308,8 @@ export default function BTLevel35Screen({
         </View>
 
         <View style={s.signWrap}>
-          <View style={[s.string, { left: 22, transform: [{ rotate: '10deg' }] }]} />
-          <View style={[s.string, { right: 22, transform: [{ rotate: '-10deg' }] }]} />
+          <View style={[s.string, { left: 24 }]} />
+          <View style={[s.string, { right: 24 }]} />
           <View style={s.sign}>
             <Text style={s.arrow}>{'<'}</Text>
             <Text style={s.signText}>LEVEL 35</Text>
@@ -321,7 +371,6 @@ export default function BTLevel35Screen({
           autoFocus
         />
 
-        <Text style={s.hintText}>{hintText}</Text>
         <Text style={s.messageText}>{note}</Text>
 
         {done ? (
@@ -333,6 +382,10 @@ export default function BTLevel35Screen({
       </View>
 
       <View style={s.bottomBar}>
+        <View style={[s.bolt, { top: 6, left: 8 }]} />
+        <View style={[s.bolt, { top: 6, right: 8 }]} />
+        <View style={[s.bolt, { bottom: 6, left: 8 }]} />
+        <View style={[s.bolt, { bottom: 6, right: 8 }]} />
         <View style={s.actionCol}>
           <Pressable style={[s.actionBtn, s.hintBtn]} onPress={onHint}>
             <BTMagnifierIcon />
@@ -363,170 +416,35 @@ export default function BTLevel35Screen({
           </View>
         </View>
       </View>
+
+      {hintOpen && (
+        <View style={s.overlay}>
+          <View style={s.clueCard}>
+            <Pressable style={s.closeBtn} onPress={() => setHintOpen(false)}>
+              <Text style={s.closeT}>✕</Text>
+            </Pressable>
+            <Text style={s.clueTitle}>HINTS</Text>
+            <View style={s.clueRow}>
+              <View style={s.clueNum}>
+                <Text style={s.clueNumT}>1</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.clueHead}>Hint 1</Text>
+                <Text style={s.clueBody}>{HINT_TEXT}</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
-
-/* ---------- room styles ---------- */
-const r = StyleSheet.create({
-  room: { ...StyleSheet.absoluteFillObject },
-  wall: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#aed3f2',
-  },
-  window: {
-    position: 'absolute',
-    top: 70,
-    left: -4,
-    width: 100,
-    height: 190,
-    borderWidth: 6,
-    borderColor: WOOD,
-    backgroundColor: WOOD,
-  },
-  windowGlass: {
-    flex: 1,
-    backgroundColor: '#8fd0f7',
-    overflow: 'hidden',
-  },
-  cloud: {
-    position: 'absolute',
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#ffffff',
-  },
-  sill: {
-    position: 'absolute',
-    top: 258,
-    left: 0,
-    width: 120,
-    height: 12,
-    backgroundColor: WOOD,
-  },
-  plant: {
-    position: 'absolute',
-    top: 188,
-    left: 14,
-    width: 70,
-    height: 72,
-  },
-  leaf: {
-    position: 'absolute',
-    bottom: 26,
-    width: 22,
-    borderRadius: 14,
-    backgroundColor: '#6cc04a',
-  },
-  pot: {
-    position: 'absolute',
-    bottom: 0,
-    left: 12,
-    width: 46,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: '#f1ead8',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  eye: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#8a7a5a',
-  },
-  picture: {
-    position: 'absolute',
-    top: 100,
-    right: 24,
-    width: 88,
-    height: 100,
-    backgroundColor: '#cfe4f3',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pictureSun: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#f4a53a',
-    borderWidth: 5,
-    borderColor: '#f9d27a',
-  },
-  shelf: {
-    position: 'absolute',
-    right: 0,
-    top: 330,
-    width: 80,
-    height: 200,
-    backgroundColor: WOOD,
-    borderTopLeftRadius: 6,
-    borderWidth: 4,
-    borderColor: WOOD,
-  },
-  shelfBoard: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 5,
-    backgroundColor: WOOD_DARK,
-    opacity: 0.6,
-  },
-  book: {
-    position: 'absolute',
-    top: 10,
-    width: 14,
-    borderRadius: 2,
-  },
-  cup: {
-    position: 'absolute',
-    right: 24,
-    bottom: 120,
-    width: 40,
-    height: 50,
-    borderRadius: 4,
-    backgroundColor: '#ffd23f',
-  },
-  baseboard: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 150,
-    height: 12,
-    backgroundColor: '#f3b8c0',
-  },
-  floor: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 150,
-    backgroundColor: '#f0b872',
-    overflow: 'hidden',
-  },
-  plank: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: '#d99a52',
-  },
-  bush: {
-    position: 'absolute',
-    left: -40,
-    bottom: -30,
-    width: 130,
-    height: 130,
-    borderRadius: 65,
-    backgroundColor: '#4fae3a',
-  },
-});
 
 /* ---------- screen styles ---------- */
 const s = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#aed3f2',
+    backgroundColor: '#5cc0f5',
     paddingTop: 28,
     paddingHorizontal: 16,
     overflow: 'hidden',
@@ -541,12 +459,12 @@ const s = StyleSheet.create({
     gap: 8,
   },
   roundBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#ffd23f',
-    borderWidth: 3,
-    borderColor: '#1b2a41',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#fbc02d',
+    borderWidth: 2,
+    borderColor: '#c98a10',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -556,18 +474,19 @@ const s = StyleSheet.create({
   },
   string: {
     position: 'absolute',
-    top: -6,
-    width: 2,
+    top: -8,
+    width: 3,
     height: 22,
-    backgroundColor: '#9a6a3a',
+    borderRadius: 2,
+    backgroundColor: '#8a8a8a',
   },
   sign: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#a8601f',
+    backgroundColor: '#bd6b29',
     borderWidth: 3,
-    borderColor: '#d98b3d',
+    borderColor: '#a85a1f',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -586,7 +505,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#faf0e2',
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -617,11 +536,11 @@ const s = StyleSheet.create({
   },
   card: {
     marginTop: 14,
-    backgroundColor: 'rgba(250,241,222,0.95)',
-    borderRadius: 24,
-    borderWidth: 2,
-    borderColor: '#f0cf8c',
-    paddingVertical: 20,
+    backgroundColor: '#faf0e2',
+    borderRadius: 26,
+    borderWidth: 6,
+    borderColor: '#e8912e',
+    paddingVertical: 14,
     paddingHorizontal: 12,
     alignItems: 'center',
   },
@@ -636,8 +555,8 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
   },
   symbolTile: {
-    width: 74,
-    height: 74,
+    width: 66,
+    height: 66,
     borderRadius: 16,
     backgroundColor: '#ffc94a',
     borderWidth: 3,
@@ -646,7 +565,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   equalsWrap: {
-    marginVertical: 12,
+    marginVertical: 8,
     gap: 6,
   },
   equalsBar: {
@@ -666,8 +585,8 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
   },
   answerTile: {
-    width: 74,
-    height: 74,
+    width: 66,
+    height: 66,
     borderRadius: 16,
     backgroundColor: '#2fae5b',
     borderWidth: 3,
@@ -676,12 +595,12 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   answerText: {
-    fontSize: 38,
+    fontSize: 34,
     fontWeight: '900',
     color: '#ffffff',
   },
   input: {
-    marginTop: 16,
+    marginTop: 12,
     width: 220,
     height: 48,
     borderRadius: 24,
@@ -702,6 +621,23 @@ const s = StyleSheet.create({
     color: '#5b4a2a',
     textAlign: 'center',
   },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 100,
+    elevation: 50,
+  },
+  clueCard: { width: '86%', maxWidth: 360, backgroundColor: '#f9efdf', borderColor: '#e8912e', borderWidth: 6, borderRadius: 28, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 10 },
+  clueTitle: { fontSize: 28, fontWeight: '900', color: NAVY, textAlign: 'center', marginBottom: 14 },
+  closeBtn: { position: 'absolute', top: -4, right: -4, width: 38, height: 38, borderRadius: 19, backgroundColor: '#ffe27a', borderWidth: 3, borderColor: '#e8912e', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  closeT: { fontSize: 18, fontWeight: '900', color: '#ee4558' },
+  clueRow: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, borderWidth: 2.5, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 12, backgroundColor: '#fff', borderColor: '#3ec45a' },
+  clueNum: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#c0702b', alignItems: 'center', justifyContent: 'center' },
+  clueNumT: { fontSize: 28, fontWeight: '900', color: '#fff' },
+  clueHead: { fontSize: 20, fontWeight: '900', color: '#c0702b' },
+  clueBody: { fontSize: 16, fontStyle: 'italic', color: NAVY, marginTop: 2 },
   messageText: {
     minHeight: 20,
     fontSize: 14,
@@ -729,14 +665,26 @@ const s = StyleSheet.create({
     letterSpacing: 6,
   },
   bottomBar: {
-    marginTop: 16,
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 14,
+    height: 112,
     flexDirection: 'row',
     justifyContent: 'space-around',
-    backgroundColor: '#f5e8d0',
+    alignItems: 'flex-start',
+    paddingTop: 8,
+    backgroundColor: '#eaa24f',
     borderWidth: 6,
-    borderColor: '#bcd9ee',
-    borderRadius: 50,
-    paddingVertical: 12,
+    borderColor: '#c97b2e',
+    borderRadius: 34,
+  },
+  bolt: {
+    position: 'absolute',
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#8a4b14',
   },
   actionCol: {
     alignItems: 'center',
@@ -747,26 +695,26 @@ const s = StyleSheet.create({
     borderRadius: 33,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 4,
+    borderWidth: 5,
   },
   hintBtn: {
-    backgroundColor: '#a8e22a',
-    borderColor: '#d6f58a',
+    backgroundColor: '#a4e02a',
+    borderColor: '#fbf3e3',
   },
   adBtn: {
-    backgroundColor: '#ffffff',
-    borderColor: '#f3f3f3',
+    backgroundColor: '#fbf3e3',
+    borderColor: '#fbf3e3',
   },
   skipBtn: {
-    backgroundColor: '#f0484f',
-    borderColor: '#ffffff',
+    backgroundColor: '#ee4558',
+    borderColor: '#fbf3e3',
   },
   costPill: {
     marginTop: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#7a4a1f',
+    backgroundColor: '#6b4423',
     borderRadius: 14,
     paddingHorizontal: 10,
     paddingVertical: 4,

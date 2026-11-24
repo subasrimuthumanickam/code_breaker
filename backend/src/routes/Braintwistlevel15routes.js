@@ -10,7 +10,7 @@ const REWARD_HINTS = 75;
 // the clue is free (no hints are spent)
 const CLUE_TEXT = "The secret isn't always in front of you. Sometimes, you need to look at the other side!";
 
-/* ---------- WHAT THE PLAYER CAN TAP (decoys) ---------- */
+
 
 const TAP_MESSAGES = {
   books: 'Just some books. Nothing inside.',
