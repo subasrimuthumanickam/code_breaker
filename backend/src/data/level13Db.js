@@ -1,5 +1,4 @@
-// Level 13 - "Burn everything!"  (database layer)
-// ADAPT: line below must point to YOUR mysql2/promise pool (same one the other level files use).
+
 const db = require('../db');
 
 async function ensureTables() {

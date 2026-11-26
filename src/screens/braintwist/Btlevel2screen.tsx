@@ -47,7 +47,7 @@ const Rock=({x,y,w,h}:any)=><G><Ellipse cx={x} cy={y} rx={w} ry={h} fill="#8f969
 /* Level 1 red skip icon (double arrow) */
 const FFIcon=({s}:{s:number})=><Svg width={s} height={s} viewBox="0 0 100 100"><Polygon points="14,22 50,50 14,78" fill="#3a0a10" stroke="#3a0a10" strokeWidth="6" strokeLinejoin="round"/><Polygon points="52,22 88,50 52,78" fill="#3a0a10" stroke="#3a0a10" strokeWidth="6" strokeLinejoin="round"/></Svg>;
 
-function Garden(){
+export function Garden(){
   const books1:any[]=[[822,36,112,'#2fa6a0'],[860,34,122,'#f27ab0'],[896,40,106,'#8a63da']];
   const books2:any[]=[[822,32,102,'#e5483f'],[856,26,92,'#2f8fd8'],[884,44,118,'#3eae52']];
   const books3:any[]=[[822,34,96,'#f4c431'],[858,38,124,'#2f6fd0'],[898,34,104,'#e8913a']];

@@ -1,3 +1,6 @@
+
+
+// module.exports = router;
 const express = require('express');
 // level45Db.js normally lives in src/data/, but also works if it sits next to this file in src/routes/
 let db;
@@ -9,6 +12,8 @@ try {
 }
 
 const router = express.Router();
+
+const DEFAULT_HINT = "Don't focus on the color. Focus on the word written inside it.";
 
 const parseOptions = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 
@@ -72,6 +77,7 @@ router.post('/check', async (req, res) => {
 });
 
 // POST /api/braintwist/level45/hint   body: { userId, stage }
+// saves the hint use in the database (hints_used + 1) and returns the hint text as JSON
 router.post('/hint', async (req, res) => {
   try {
     const { userId = 'guest', stage = 1 } = req.body || {};
@@ -80,7 +86,12 @@ router.post('/hint', async (req, res) => {
     const row = await db.getStage(Number(stage));
     if (!row) return res.status(404).json({ error: 'Stage not found' });
     await db.addHintUsed(String(userId));
-    res.json({ success: true, free: true, hint: row.hint_text, cost: 0 });
+    res.json({
+      success: true,
+      free: true,
+      hint: row.hint_text || DEFAULT_HINT,
+      cost: 0,
+    });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'Server error' });

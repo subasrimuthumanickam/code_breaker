@@ -1,7 +1,6 @@
 
 import { Platform } from 'react-native';
 
-
 const LAN_IP: string | null = null;
 const HOST = LAN_IP ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
 export const API_BASE_URL = `${HOST}/api/braintwist/level49`;
@@ -11,11 +10,15 @@ export type Level49Info = {
   question: string;
   length: number;
   rows: number[];
-  clueCost: number;
   skipCost: number;
   solved: boolean;
-  cluesUsed: number;
   error?: string;
+};
+
+export type Level49HintResult = {
+  ok: boolean;
+  hint: string;
+  hintsUsed: number;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -51,10 +54,11 @@ export const submitLevel49Answer = (playerId: string, guess: string) =>
     body: JSON.stringify({ playerId, guess }),
   });
 
-export const requestLevel49Clue = (playerId: string, revealed: number[]) =>
-  request<{ ok: boolean; index?: number; letter?: string; cost?: number; error?: string }>('/clue', {
+// hint text comes from the backend and is saved in the database
+export const requestLevel49Hint = (playerId: string) =>
+  request<Level49HintResult>('/hint', {
     method: 'POST',
-    body: JSON.stringify({ playerId, revealed }),
+    body: JSON.stringify({ playerId }),
   });
 
 export const requestLevel49Skip = (playerId: string, hints: number) =>

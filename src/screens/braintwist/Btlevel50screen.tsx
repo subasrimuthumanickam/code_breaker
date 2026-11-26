@@ -1,14 +1,19 @@
-// Btlevel50screen.tsx — "Please turn on all the lights." (3 bulbs, 4 switches)
-// Rules: switch 4 ON then OFF lights bulbs 1 & 2. Then drag bulb 3 to the right end of the screen.
+
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  fetchLevel50Info, Level50Info, Move, requestLevel50Clue, requestLevel50Skip, submitLevel50Answer,
+  fetchLevel50Info, Level50Info, Move, reportLevel50Progress, requestLevel50Clue, requestLevel50Skip,
+  submitLevel50Answer,
 } from './Btlevel50api';
-import { Bulb, COLORS, LevelSign, Notebook, RoomBackground, WallSwitch } from './Btlevel50art';
+import {
+  Bulb, COLORS, HintCounter, HintsModal, LevelSign, Plank, QuestionPill, RoomBackground, WallSwitch,
+  WoodCircle, WoodPanel,
+} from './Btlevel50art';
+
+const TWO_ON_HINT = 'Try dragging the bulb when two bulbs are on.';
 
 type Props = {
   playerId: string;
@@ -21,8 +26,9 @@ type Props = {
 export default function BTLevel50Screen({ playerId, hints, setHints, onExit, onComplete }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const u = Math.max(0.7, Math.min(1, H / 820));
-  const bulbSize = Math.round(84 * u);
-  const matH = Math.round(98 * Math.max(u, 0.85));
+  const ringD = Math.round(Math.min(104, (W * 0.78 - 20) / 3));
+  const bulbSize = Math.round(ringD * 0.46);
+  const panelH = Math.round(112 * Math.max(u, 0.85));
 
   const [info, setInfo] = useState<Level50Info | null>(null);
   const [bulbs, setBulbs] = useState<boolean[]>([false, false, false]);
@@ -32,14 +38,18 @@ export default function BTLevel50Screen({ playerId, hints, setHints, onExit, onC
   const [loadErr, setLoadErr] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [hintList, setHintList] = useState<string[]>([]);
+  const [showHints, setShowHints] = useState(false);
+  const [nudge, setNudge] = useState(false); // bulb 3 pulses after the backend hint
 
   const movesR = useRef<Move[]>([]);
-  const bulbsR = useRef<boolean[]>([false, false, false]);
   const busyR = useRef(false);
   const doneR = useRef(false);
+  const seqR = useRef(0);
   const dropR = useRef<(moveX: number) => void>(() => {});
   const msgTimer = useRef<any>(null);
   const pan = useRef(new Animated.ValueXY()).current;
+  const pulse = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     setLoadErr('');
@@ -51,7 +61,22 @@ export default function BTLevel50Screen({ playerId, hints, setHints, onExit, onC
       .catch((e: any) => setLoadErr(e?.name === 'AbortError' ? 'Server timeout' : e?.message || 'Server connect aagala'));
   }, [playerId, attempt]);
 
-  const flash = (m: string, ms = 1600) => {
+  useEffect(() => {
+    if (!nudge) {
+      pulse.setValue(1);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1.12, duration: 500, useNativeDriver: false }),
+        Animated.timing(pulse, { toValue: 1, duration: 500, useNativeDriver: false }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [nudge, pulse]);
+
+  const flash = (m: string, ms = 1800) => {
     setMsg(m);
     if (msgTimer.current) clearTimeout(msgTimer.current);
     msgTimer.current = setTimeout(() => setMsg(''), ms);
@@ -60,34 +85,65 @@ export default function BTLevel50Screen({ playerId, hints, setHints, onExit, onC
   const resetBulbPos = () =>
     Animated.spring(pan, { toValue: { x: 0, y: 0 }, friction: 6, useNativeDriver: false }).start();
 
-  // ---- switch pressed: lights follow the rule sent by the server ----
+  // ---- switch pressed ----
   const toggle = (i: number) => {
     if (!info || doneR.current) return;
     const on = !sw[i];
     const nextSw = [...sw];
     nextSw[i] = on;
     setSw(nextSw);
-    const rule = info.switches[i][on ? 'on' : 'off'];
-    const nb = rule.map((v) => v === 1);
-    bulbsR.current = nb;
+    const nb = info.switches[i][on ? 'on' : 'off'].map((v) => v === 1);
     setBulbs(nb);
     movesR.current = [...movesR.current, { s: i, on }];
     setStatus('');
     setMsg('');
+    setNudge(false);
+
+    // two (or more) bulbs ON -> ask the backend (it saves progress in the DB and sends the hint as JSON)
+    const lit = nb.filter(Boolean).length;
+    console.log('level50 bulbs lit:', lit, nb);
+    if (lit === 2) {
+      const seq = ++seqR.current;
+      const showFallback = (why: any) => {
+        if (seq !== seqR.current || doneR.current) return;
+        console.warn('level50 progress failed:', why);
+        setNudge(true);
+        setHintList([TWO_ON_HINT]);
+        setShowHints(true);
+      };
+      try {
+        reportLevel50Progress(playerId, movesR.current)
+          .then((r) => {
+            if (seq !== seqR.current || doneR.current) return;
+            if (r && r.ok && r.stage === 'two_on' && r.hint) {
+              setNudge(true);
+              setHintList([r.hint]); // only this hint is shown for the two-bulbs step
+              setShowHints(true);
+            } else {
+              showFallback('unexpected response ' + JSON.stringify(r));
+            }
+          })
+          .catch((e: any) => showFallback(e?.message));
+      } catch (e: any) {
+        showFallback(e?.message); // e.g. api file not updated
+      }
+    } else {
+      seqR.current++;
+    }
   };
 
   // ---- bulb 3 released ----
   dropR.current = async (moveX: number) => {
     setDragging(false);
     if (!info || doneR.current || busyR.current) return resetBulbPos();
-    const reachedEnd = moveX >= W - 50;
-    if (!reachedEnd) return resetBulbPos();
+    if (moveX < W - 60) return resetBulbPos();
 
     busyR.current = true;
     try {
       const r = await submitLevel50Answer(playerId, movesR.current, true);
       if (r.correct) {
         doneR.current = true;
+        setNudge(false);
         setStatus('ok');
         setMsg('✅ Correct!');
         setHints(hints + (r.reward || 0));
@@ -114,7 +170,11 @@ export default function BTLevel50Screen({ playerId, hints, setHints, onExit, onC
     PanResponder.create({
       onStartShouldSetPanResponder: () => !doneR.current,
       onMoveShouldSetPanResponder: () => !doneR.current,
-      onPanResponderGrant: () => setDragging(true),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        pan.setValue({ x: 0, y: 0 });
+        setDragging(true);
+      },
       onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], { useNativeDriver: false }),
       onPanResponderRelease: (_e, g) => dropR.current(g.moveX),
       onPanResponderTerminate: () => {
@@ -124,16 +184,18 @@ export default function BTLevel50Screen({ playerId, hints, setHints, onExit, onC
     })
   ).current;
 
+  // search button: always shows the one hint (from the backend, fallback to the same text)
   const onClue = async () => {
     if (!info || doneR.current) return;
+    let text = TWO_ON_HINT;
     try {
       const r = await requestLevel50Clue(playerId);
-      if (r.ok && r.text) {
-        flash('💡 ' + r.text, 5000);
-      } else if (r.error) flash(r.error);
+      if (r && r.ok && r.text) text = r.text;
     } catch {
-      flash('Network error');
+      /* backend unreachable: keep the fallback text */
     }
+    setHintList([text]);
+    setShowHints(true);
   };
 
   const onSkip = async () => {
@@ -159,7 +221,7 @@ export default function BTLevel50Screen({ playerId, hints, setHints, onExit, onC
           <ActivityIndicator size="large" color={COLORS.navy} />
         ) : (
           <View style={{ alignItems: 'center', paddingHorizontal: 24 }}>
-            <Text style={[st.msg, { height: undefined, fontSize: 18 }]}>{loadErr}</Text>
+            <Text style={[st.msg, { minHeight: undefined, fontSize: 18 }]}>{loadErr}</Text>
             <Pressable style={st.retry} onPress={() => setAttempt((a) => a + 1)}>
               <Text style={st.retryText}>Retry</Text>
             </Pressable>
@@ -187,55 +249,61 @@ export default function BTLevel50Screen({ playerId, hints, setHints, onExit, onC
           </Pressable>
         </View>
         <LevelSign level={50} />
-        <View style={st.hintPill}>
-          <Text style={st.hintText}>{hints}</Text>
-          <Ionicons name="bulb" size={22} color="#F5B800" />
-        </View>
+        <HintCounter value={hints} />
       </View>
 
-      {/* notebook with the puzzle */}
-      <Notebook style={[st.notebook, { marginBottom: matH + 26 }]}>
-        <Text style={st.question}>{info.question}</Text>
+      <View style={{ marginTop: 16 }}>
+        <QuestionPill text={info.question} />
+      </View>
 
-        {/* bulbs: only bulb 3 can be dragged */}
-        <View style={st.bulbRow}>
-          <View style={st.bulbCell}>
-            <Bulb on={bulbs[0]} size={bulbSize} />
-          </View>
-          <View style={st.bulbCell}>
-            <Bulb on={bulbs[1]} size={bulbSize} />
-          </View>
-          <View style={[st.bulbCell, dragging && { zIndex: 99, elevation: 20 }]}>
+      {/* bulbs in wooden rings: only bulb 3 can be dragged (above everything while moving) */}
+      <View style={[st.bulbRow, { width: ringD * 3 + 24 }]}>
+        <WoodCircle d={ringD}>
+          <Bulb on={bulbs[0]} size={bulbSize} />
+        </WoodCircle>
+        <WoodCircle d={ringD}>
+          <Bulb on={bulbs[1]} size={bulbSize} />
+        </WoodCircle>
+        <View style={{ zIndex: 99, elevation: 20 }}>
+          <WoodCircle d={ringD}>
             <Animated.View
               {...pr.panHandlers}
               style={[
                 st.drag,
-                { zIndex: 99, elevation: 20, transform: pan.getTranslateTransform() },
+                {
+                  zIndex: 99, elevation: 20,
+                  transform: [...pan.getTranslateTransform(), { scale: pulse }],
+                },
                 // @ts-ignore (web only) show the grab cursor
-                { cursor: 'grab' },
+                { cursor: dragging ? 'grabbing' : 'grab' },
               ]}
             >
-              <Bulb on={bulbs[2]} size={bulbSize} />
+              {/* svg must not steal the touch, otherwise the drag never starts */}
+              <View pointerEvents="none">
+                <Bulb on={bulbs[2]} size={bulbSize} />
+              </View>
             </Animated.View>
-          </View>
+          </WoodCircle>
         </View>
+      </View>
 
-        {/* 4 switches */}
-        <View style={st.switchRow}>
+      {/* 4 switches */}
+      <View style={st.switchWrap}>
+        <Plank>
           {sw.map((on, i) => (
             <View key={i} style={st.switchCell}>
-              <WallSwitch on={on} onPress={() => toggle(i)} size={Math.round(66 * u)} />
+              <WallSwitch on={on} onPress={() => toggle(i)} size={Math.round(62 * u)} />
             </View>
           ))}
-        </View>
+        </Plank>
+      </View>
 
-        <Text style={[st.msg, status === 'ok' && st.msgOk, status === 'bad' && st.msgBad]}>{msg}</Text>
-      </Notebook>
+      <Text style={[st.msg, status === 'ok' && st.msgOk, status === 'bad' && st.msgBad]}>{msg}</Text>
 
-      {/* bottom mat: search (clue) + skip icons */}
-      <View style={st.matWrap}>
-        <View style={[st.mat, { height: matH }]}>
-          <View style={st.matItem}>
+      {/* bottom wooden panel: search (hints) + skip */}
+      <View style={st.panelWrap}>
+        <WoodPanel height={panelH}>
+          <View style={st.panelItem}>
             <Pressable style={[st.circle, { backgroundColor: COLORS.green, borderColor: COLORS.greenRing }]} onPress={onClue}>
               <Ionicons name="search" size={32} color="#1D2B15" />
             </Pressable>
@@ -244,59 +312,55 @@ export default function BTLevel50Screen({ playerId, hints, setHints, onExit, onC
               <Text style={st.costText}>FREE</Text>
             </View>
           </View>
-          <View style={st.matItem}>
+          <View style={st.panelItem}>
             <Pressable style={[st.circle, { backgroundColor: COLORS.red, borderColor: '#fff' }]} onPress={onSkip}>
-              <Ionicons name="play" size={30} color="#fff" />
+              <Ionicons name="play-forward" size={30} color="#fff" />
             </Pressable>
             <View style={st.cost}>
               <Ionicons name="bulb" size={13} color={COLORS.yellow} />
               <Text style={st.costText}>{info.skipCost}</Text>
             </View>
           </View>
-        </View>
+        </WoodPanel>
       </View>
+
+      <HintsModal visible={showHints} hints={hintList} onClose={() => setShowHints(false)} />
     </View>
   );
 }
 
 const st = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#D5EEFB', overflow: 'hidden' },
+  root: { flex: 1, backgroundColor: '#9ED8F7', overflow: 'visible' },
   center: { alignItems: 'center', justifyContent: 'center' },
   topBar: {
     flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between',
-    paddingTop: 22, paddingHorizontal: 10,
+    paddingTop: 10, paddingHorizontal: 8,
   },
-  topLeft: { flexDirection: 'row', width: 92, marginTop: 8 },
+  topLeft: { flexDirection: 'row', width: 96, marginTop: 20 },
   roundBtn: {
     width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.yellow,
-    borderWidth: 2, borderColor: '#222', alignItems: 'center', justifyContent: 'center', marginRight: 6,
+    borderWidth: 2, borderColor: '#B98A1E', alignItems: 'center', justifyContent: 'center', marginRight: 6,
   },
-  hintPill: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 20,
-    paddingHorizontal: 12, paddingVertical: 4, marginTop: 12, minWidth: 80, justifyContent: 'center',
+  bulbRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'center',
+    marginTop: 30, zIndex: 20, overflow: 'visible',
   },
-  hintText: { fontSize: 20, fontWeight: '900', color: '#111', marginRight: 4 },
-  notebook: { flex: 1, marginHorizontal: 12, marginTop: 14, paddingTop: 14, paddingHorizontal: 10, zIndex: 5 },
-  question: { textAlign: 'center', fontSize: 19, color: COLORS.navy, marginTop: 8 },
-  bulbRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', marginTop: 26 },
-  bulbCell: { marginHorizontal: 10, alignItems: 'center' },
-  drag: { alignItems: 'center' },
-  switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 46 },
-  switchCell: { marginHorizontal: 6 },
-  msg: { textAlign: 'center', marginTop: 20, minHeight: 44, fontWeight: '800', fontSize: 16, color: COLORS.navy, paddingHorizontal: 8 },
+  drag: { alignItems: 'center', justifyContent: 'center' },
+  switchWrap: { marginTop: 36, zIndex: 5 },
+  switchCell: { marginHorizontal: 5 },
+  msg: {
+    textAlign: 'center', marginTop: 14, minHeight: 40, fontWeight: '800', fontSize: 16, color: COLORS.navy,
+    paddingHorizontal: 12,
+  },
   msgOk: { color: '#1E8E1E', fontSize: 22, fontWeight: '900' },
   msgBad: { color: '#D83A3A', fontSize: 22, fontWeight: '900' },
-  matWrap: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
-  mat: {
-    width: '78%', backgroundColor: COLORS.mat, borderRadius: 60, borderWidth: 6, borderColor: COLORS.matBorder,
-    flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center',
-  },
-  matItem: { alignItems: 'center' },
+  panelWrap: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
+  panelItem: { alignItems: 'center' },
   circle: {
     width: 62, height: 62, borderRadius: 31, borderWidth: 5, alignItems: 'center', justifyContent: 'center', elevation: 4,
   },
   cost: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.brown, borderRadius: 12,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#7A4A1E', borderRadius: 12,
     paddingHorizontal: 10, paddingVertical: 2, marginTop: -8,
   },
   costText: { color: '#fff', fontWeight: '800', marginLeft: 3, fontSize: 14 },

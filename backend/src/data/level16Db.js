@@ -17,7 +17,6 @@ const ANSWER = {
 
 const HINT_COST = 0;
 
-// the ONE hint of this level (sent to the app by POST /level16/hint)
 const HINTS = [
   'Match all the colored objects to the frame, not only look at a single object. Look for two objects that form the shape of the frame together.',
 ];

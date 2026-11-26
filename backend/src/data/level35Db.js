@@ -2,7 +2,7 @@
 const pool = require('../db');
 
 const LEVEL_NO = 35;
-const ANSWER = '052'; // lives ONLY on the server
+const ANSWER = '052'; 
 
 const QUESTION = {
   text: 'Guess the number',

@@ -1,29 +1,17 @@
-
-const mysql = require('mysql2/promise');
-
-// If your other levels use a shared pool (e.g. require('./db')), import it here
-// and delete this createPool block.
-const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'braintwist',
-  waitForConnections: true,
-  connectionLimit: 10,
-});
+const pool = require('../db');
 
 const VISIBLE_SLICES = 5;
 
-
 const LAYOUT = [
-  { id: 0, x: 18,  y: 8,   rot: -30, hasHidden: true  },
-  { id: 1, x: 214, y: 8,   rot: 30,  hasHidden: true  },
-  { id: 2, x: 116, y: 78,  rot: 0,   hasHidden: false },
-  { id: 3, x: 26,  y: 140, rot: -60, hasHidden: true  },
-  { id: 4, x: 206, y: 140, rot: 60,  hasHidden: true  },
+  { id: 0, x: 18, y: 8, rot: -30, hasHidden: true },
+  { id: 1, x: 214, y: 8, rot: 30, hasHidden: true },
+  { id: 2, x: 116, y: 78, rot: 0, hasHidden: false },
+  { id: 3, x: 26, y: 140, rot: -60, hasHidden: true },
+  { id: 4, x: 206, y: 140, rot: 60, hasHidden: true },
 ];
+
 const getTotalSlices = () =>
-  VISIBLE_SLICES + LAYOUT.filter((s) => s.hasHidden).length; // 9
+  VISIBLE_SLICES + LAYOUT.filter((slice) => slice.hasHidden).length;
 
 async function initLevel42Tables() {
   await pool.query(`
@@ -34,7 +22,7 @@ async function initLevel42Tables() {
       is_correct TINYINT(1) NOT NULL DEFAULT 0,
       dragged_count INT NOT NULL DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      INDEX idx_user (user_id)
+      INDEX idx_level42_attempt_user (user_id)
     )
   `);
   await pool.query(`
@@ -54,11 +42,13 @@ async function saveAttempt({ userId, answer, isCorrect, draggedCount }) {
     await conn.beginTransaction();
     await conn.query(
       `INSERT INTO braintwist_level42_attempts
-       (user_id, selected_answer, is_correct, dragged_count) VALUES (?, ?, ?, ?)`,
+       (user_id, selected_answer, is_correct, dragged_count)
+       VALUES (?, ?, ?, ?)`,
       [userId, answer, isCorrect ? 1 : 0, draggedCount]
     );
     await conn.query(
-      `INSERT INTO braintwist_level42_progress (user_id, completed, attempts, completed_at)
+      `INSERT INTO braintwist_level42_progress
+       (user_id, completed, attempts, completed_at)
        VALUES (?, ?, 1, ${isCorrect ? 'NOW()' : 'NULL'})
        ON DUPLICATE KEY UPDATE
          attempts = attempts + 1,
@@ -76,6 +66,10 @@ async function saveAttempt({ userId, answer, isCorrect, draggedCount }) {
 }
 
 async function getProgress(userId) {
+  await pool.query(
+    `INSERT IGNORE INTO braintwist_level42_progress (user_id) VALUES (?)`,
+    [userId]
+  );
   const [rows] = await pool.query(
     'SELECT completed, attempts FROM braintwist_level42_progress WHERE user_id = ?',
     [userId]

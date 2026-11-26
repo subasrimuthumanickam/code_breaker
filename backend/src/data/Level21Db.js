@@ -5,11 +5,11 @@ const r = express.Router();
 
 const LEVEL = 21;
 const PICK_COUNT = 4;
-const NUMBER_COUNT = 9;   // numbers shown in the grid
+const NUMBER_COUNT = 9;   
 
 const SKIP_COST = 50;
 
-/* ---------- HELPERS ---------- */
+
 
 const handle = (fn) => async (req, res) => {
   try {

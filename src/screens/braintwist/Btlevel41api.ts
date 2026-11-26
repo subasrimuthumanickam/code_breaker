@@ -25,6 +25,7 @@ export type Level41Response = {
   state?: Level41State;
   correct?: boolean;
   alreadyDone?: boolean;
+  hint?: string;
   error?: 'NOT_ENOUGH_BULBS' | 'NO_MORE_CLUES' | 'LEVEL_FINISHED' | 'GUESS_REQUIRED' | 'SERVER_ERROR';
   message?: string;
 };
@@ -43,6 +44,7 @@ async function request(path: string, method: 'GET' | 'POST', body?: object): Pro
 }
 
 export const fetchLevel41 = (playerId: number) => request(`?playerId=${playerId}`, 'GET');
+export const requestLevel41Hint = (playerId: number) => request('/hint', 'POST', { playerId });
 export const submitLevel41Answer = (playerId: number, guess: string) =>
   request('/answer', 'POST', { playerId, guess });
 export const requestLevel41Clue = (playerId: number) => request('/clue', 'POST', { playerId });

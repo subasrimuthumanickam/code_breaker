@@ -2,7 +2,6 @@
 import { Platform } from 'react-native';
 import type { Stick } from './Btlevel46art';
 
-
 const LAN_IP: string | null = null;
 const HOST = LAN_IP ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
 export const API_BASE_URL = `${HOST}/api/braintwist/level46`;
@@ -21,6 +20,11 @@ export interface CheckResult {
   removedCount: number;
   resultText: string;
   message: string;
+}
+
+export interface Level46HintResult {
+  hint: string;
+  hintsUsed: number;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -61,4 +65,13 @@ export async function checkLevel46(removedIds: string[]): Promise<CheckResult> {
 export async function fetchLevel46Solution(): Promise<string[]> {
   const json = await request<{ data: { solutionIds: string[] } }>('/solution');
   return json.data.solutionIds;
+}
+
+// hint text comes from the backend and is saved in the database
+export async function requestLevel46Hint(playerId: string | number): Promise<Level46HintResult> {
+  const json = await request<{ data: Level46HintResult }>('/hint', {
+    method: 'POST',
+    body: JSON.stringify({ playerId }),
+  });
+  return json.data;
 }

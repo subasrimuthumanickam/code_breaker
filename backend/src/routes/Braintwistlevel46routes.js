@@ -7,11 +7,13 @@ try {
   if (e.code !== 'MODULE_NOT_FOUND') throw e;
   db = require('./level46Db');
 }
-const { initLevel46, getLevel46 } = db;
+const { initLevel46, getLevel46, saveHint, LEVEL46_HINT } = db;
 
 const router = express.Router();
 
 initLevel46().catch((e) => console.error('[level46] init failed', e));
+
+const getPlayerId = (req) => req.body?.playerId || req.query?.playerId;
 
 // GET /  -> level data (solution is NOT sent)
 router.get('/', async (req, res) => {
@@ -62,7 +64,7 @@ router.post('/check', async (req, res) => {
   }
 });
 
-// GET /solution -> ids to remove (for the "show solution" animation)
+// GET /solution -> ids to remove (kept for compatibility, the screen no longer uses it)
 router.get('/solution', async (req, res) => {
   try {
     const lv = await getLevel46();
@@ -71,6 +73,23 @@ router.get('/solution', async (req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// POST /hint  body: { playerId }  -> saves to DB, returns the hint text as JSON
+router.post('/hint', async (req, res) => {
+  try {
+    const playerId = getPlayerId(req);
+    if (!playerId) {
+      return res.status(400).json({ success: false, message: 'playerId is required' });
+    }
+    const lv = await getLevel46();
+    const hint = (lv && lv.hint) || LEVEL46_HINT;
+    const hintsUsed = await saveHint(String(playerId), hint);
+    res.json({ success: true, data: { hint, hintsUsed } });
+  } catch (e) {
+    console.error('[level46] hint error', e);
+    res.status(500).json({ success: false, message: 'Could not load the hint' });
   }
 });
 

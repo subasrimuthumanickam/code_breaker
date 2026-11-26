@@ -6,13 +6,14 @@ const pool = mysql.createPool({
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'code_breaker', // was 'braintwist' (that DB does not exist)
+  database: process.env.DB_NAME || 'code_breaker',
   waitForConnections: true,
   connectionLimit: 10,
   connectTimeout: 8000,
 });
 
-// JSON columns come back parsed on MySQL, but as strings on MariaDB
+const TWO_ON_HINT = 'Try dragging the bulb when two bulbs are on.';
+
 const asJson = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 
 async function getConfig() {
@@ -27,6 +28,7 @@ async function getConfig() {
     clueCost: r.clue_cost,
     skipCost: r.skip_cost,
     rewardHints: r.reward_hints,
+    twoOnHint: TWO_ON_HINT,
   };
 }
 
@@ -52,7 +54,7 @@ async function recordAttempt(playerId, moves, correct) {
     );
   } else {
     await pool.query(
-      `UPDATE bt_level50_progress SET attempts = attempts + 1, last_moves = ? WHERE player_id = ?`,
+      'UPDATE bt_level50_progress SET attempts = attempts + 1, last_moves = ? WHERE player_id = ?',
       [json, playerId]
     );
   }
@@ -71,12 +73,15 @@ async function recordSkip(playerId) {
   return getProgress(playerId);
 }
 
+// saves the stage reached when two bulbs are ON
+async function recordStage(playerId, stage) {
+  await ensureProgress(playerId);
+  await pool.query(
+    'UPDATE bt_level50_progress SET stage = ?, stage_at = NOW() WHERE player_id = ?',
+    [stage, playerId]
+  );
+}
+
 module.exports = {
-  pool,
-  getConfig,
-  getProgress,
-  ensureProgress,
-  recordAttempt,
-  recordClue,
-  recordSkip,
+  pool, TWO_ON_HINT, getConfig, getProgress, ensureProgress, recordAttempt, recordClue, recordSkip, recordStage,
 };

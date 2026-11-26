@@ -1,4 +1,4 @@
-﻿// Brain Twist - LEVEL 4 (dive jump + fish): all MySQL logic lives here.
+﻿
 const db = require('../db');
 
 const LEVEL = 4;

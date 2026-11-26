@@ -1,4 +1,3 @@
-
 const express = require('express');
 
 let db;
@@ -8,56 +7,92 @@ try {
   if (e.code !== 'MODULE_NOT_FOUND') throw e;
   db = require('./level41Db');
 }
-const { initLevel41Db, getLevel41, submitAnswer, useClue, skipLevel } = db;
+
+const {
+  initLevel41Db,
+  getLevel41,
+  submitAnswer,
+  useHint,
+  skipLevel,
+} = db;
 
 const router = express.Router();
 
-initLevel41Db().catch((e) => console.error('Level41 DB init failed:', e.message));
+initLevel41Db().catch((e) =>
+  console.error('Level41 DB init failed:', e.message)
+);
 
-// playerId (or userId) comes from body / query
-const getUserId = (req) => {
-  const id = parseInt(
-    req.body?.playerId ?? req.query?.playerId ?? req.body?.userId ?? req.query?.userId ?? req.headers['x-user-id'] ?? 1,
-    10
-  );
-  return Number.isFinite(id) && id > 0 ? id : 1;
-};
+function getUserId(req) {
+  const raw =
+    req.body?.playerId ??
+    req.query?.playerId ??
+    req.body?.userId ??
+    req.query?.userId ??
+    req.headers['x-user-id'];
+  const id = parseInt(raw, 10);
+  return Number.isInteger(id) && id > 0 ? id : 1;
+}
 
-const wrap = (fn) => async (req, res) => {
+function sendError(res, message, status = 500) {
+  return res.status(status).json({
+    success: false,
+    error: 'SERVER_ERROR',
+    message,
+  });
+}
+
+router.get('/', async (req, res) => {
   try {
-    await fn(req, res);
+    const state = await getLevel41(getUserId(req));
+    return res.json({ success: true, state });
   } catch (e) {
-    console.error('Level41 error:', e);
-    res.status(500).json({ success: false, error: 'SERVER_ERROR', message: e.message });
+    console.error('Level41 state error:', e);
+    return sendError(res, 'Could not load Level 41');
   }
-};
+});
 
-// GET /api/braintwist/level41?playerId=1  -> puzzle state
-router.get('/', wrap(async (req, res) => {
-  const state = await getLevel41(getUserId(req));
-  res.json({ success: true, state });
-}));
-
-// POST /api/braintwist/level41/answer  { playerId, guess:"BRAIN" }
-router.post('/answer', wrap(async (req, res) => {
-  const guess = req.body?.guess;
-  if (typeof guess !== 'string' || !guess.trim()) {
-    return res.status(400).json({ success: false, error: 'GUESS_REQUIRED' });
+router.post('/answer', async (req, res) => {
+  try {
+    const guess = String(req.body?.guess ?? '').trim();
+    if (!guess) {
+      return res.status(400).json({
+        success: false,
+        error: 'GUESS_REQUIRED',
+        message: 'answer is required',
+      });
+    }
+    const out = await submitAnswer(getUserId(req), guess);
+    return res.json({ success: true, ...out });
+  } catch (e) {
+    console.error('Level41 answer error:', e);
+    return sendError(res, 'Could not submit the answer');
   }
-  const out = await submitAnswer(getUserId(req), guess);
-  res.json({ success: true, ...out });
-}));
+});
 
-// POST /api/braintwist/level41/clue  { playerId }
-router.post('/clue', wrap(async (req, res) => {
-  const out = await useClue(getUserId(req));
-  res.status(out.ok ? 200 : 400).json({ success: out.ok, ...out });
-}));
+router.post('/hint', async (req, res) => {
+  try {
+    const out = await useHint(getUserId(req));
+    return res.status(out.ok ? 200 : 400).json({
+      success: out.ok,
+      ...out,
+    });
+  } catch (e) {
+    console.error('Level41 hint error:', e);
+    return sendError(res, 'Could not load the hint');
+  }
+});
 
-// POST /api/braintwist/level41/skip  { playerId }
-router.post('/skip', wrap(async (req, res) => {
-  const out = await skipLevel(getUserId(req));
-  res.status(out.ok ? 200 : 400).json({ success: out.ok, ...out });
-}));
+router.post('/skip', async (req, res) => {
+  try {
+    const out = await skipLevel(getUserId(req));
+    return res.status(out.ok ? 200 : 400).json({
+      success: out.ok,
+      ...out,
+    });
+  } catch (e) {
+    console.error('Level41 skip error:', e);
+    return sendError(res, 'Could not skip Level 41');
+  }
+});
 
 module.exports = router;

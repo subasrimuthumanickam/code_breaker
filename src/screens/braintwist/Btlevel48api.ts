@@ -1,9 +1,7 @@
+
 import { Platform } from 'react-native';
 
-// Same machine that runs the Express server (port 4000).
-//  - web / iOS simulator -> localhost
-//  - Android emulator    -> 10.0.2.2
-//  - real phone (Expo Go) -> put your PC's LAN IP here, e.g. 'http://192.168.1.5:4000'
+
 const LAN_IP: string | null = null;
 const HOST = LAN_IP ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
 export const API_BASE_URL = `${HOST}/api/braintwist/level48`;
@@ -16,6 +14,11 @@ export interface Level48Data {
 export interface CheckResult {
   correct: boolean;
   message: string;
+}
+
+export interface Level48HintResult {
+  hint: string;
+  hintsUsed: number;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -52,10 +55,11 @@ export async function checkLevel48(answer: number): Promise<CheckResult> {
   });
 }
 
-export async function fetchLevel48Hint(playerId: number | string): Promise<string> {
-  const json = await request<{ data: { hint: string } }>('/hint', {
+// hint text comes from the backend and is saved in the database
+export async function requestLevel48Hint(playerId: number | string): Promise<Level48HintResult> {
+  const json = await request<{ data: Level48HintResult }>('/hint', {
     method: 'POST',
     body: JSON.stringify({ playerId }),
   });
-  return json.data.hint;
+  return json.data;
 }

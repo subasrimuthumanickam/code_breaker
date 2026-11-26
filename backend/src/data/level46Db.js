@@ -1,11 +1,12 @@
 
 const mysql = require('mysql2/promise');
 
+// same database as the other levels
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'braintwist',
+  database: process.env.DB_NAME || 'code_breaker',
   waitForConnections: true,
   connectionLimit: 10,
 });
@@ -21,9 +22,17 @@ CREATE TABLE IF NOT EXISTS braintwist_level46 (
   solution_ids  JSON          NOT NULL
 )`;
 
+const CREATE_HINT_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS braintwist_level46_hints (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  player_id  VARCHAR(64) NOT NULL,
+  hint_text  VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_l46_hint_player (player_id)
+)`;
+
 const SELECT_LEVEL_SQL = `SELECT * FROM braintwist_level46 WHERE id = ? LIMIT 1`;
 
-// upsert so the NEW layout replaces the old 88 layout already stored in the table
 const UPSERT_LEVEL_SQL = `
 INSERT INTO braintwist_level46
   (id, question, remove_count, target_text, hint, sticks, solution_ids)
@@ -36,10 +45,6 @@ ON DUPLICATE KEY UPDATE
   sticks = VALUES(sticks),
   solution_ids = VALUES(solution_ids)`;
 
-/* ------------------------------------------------------------------ */
-/* 3 shapes, 140 x 140 each (same arrangement as the reference image) */
-/* head of every stick is at (x2, y2)                                 */
-/* ------------------------------------------------------------------ */
 const S = 140;
 const H = (id, shape, x1, x2, y) => ({ id, shape, x1, y1: y, x2, y2: y }); // horizontal, head right
 const V = (id, shape, x) => ({ id, shape, x1: x, y1: S, x2: x, y2: 0 }); // vertical, head top
@@ -67,29 +72,23 @@ const STICKS = [
   { id: 's2_diag', shape: 2, x1: S, y1: S, x2: 0, y2: 0 },
 ];
 
-// const LEVEL_46 = {
-//   id: 46,
-//   question: 'Remove 6 sticks and make it a 10.',
-//   removeCount: 6,
-//   targetText: '10',
-//   hint: '',
-//   sticks: STICKS,
-//   // TODO: PLACEHOLDER - put the real 6 stick ids of your puzzle answer here
-//   solutionIds: ['s0_m', 's0_l', 's1_mid', 's2_diag', 's2_top', 's2_r'],
-// };
+const LEVEL46_HINT = 'Think about how the word TEN can be represented using matchstick.';
+
 const LEVEL_46 = {
   id: 46,
   question: 'Remove 6 sticks and make it TEN.',
   removeCount: 6,
   targetText: 'TEN',
-  hint: 'T, E, N',
+  hint: LEVEL46_HINT,
   sticks: STICKS,
   solutionIds: ['s0_bot', 's0_l', 's0_r', 's1_r', 's2_top', 's2_bot'],
 };
+
 const parseJson = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 
 async function initLevel46() {
   await pool.query(CREATE_TABLE_SQL);
+  await pool.query(CREATE_HINT_TABLE_SQL);
   await pool.query(UPSERT_LEVEL_SQL, [
     LEVEL_46.id,
     LEVEL_46.question,
@@ -117,4 +116,17 @@ async function getLevel46() {
   };
 }
 
-module.exports = { pool, initLevel46, getLevel46, CREATE_TABLE_SQL };
+// saves one hint request, returns how many hints this player has used
+async function saveHint(playerId, hintText) {
+  await pool.query(
+    'INSERT INTO braintwist_level46_hints (player_id, hint_text) VALUES (?, ?)',
+    [playerId, hintText]
+  );
+  const [[row]] = await pool.query(
+    'SELECT COUNT(*) AS n FROM braintwist_level46_hints WHERE player_id = ?',
+    [playerId]
+  );
+  return row.n;
+}
+
+module.exports = { pool, initLevel46, getLevel46, saveHint, CREATE_TABLE_SQL, LEVEL46_HINT };

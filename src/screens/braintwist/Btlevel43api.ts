@@ -18,6 +18,7 @@ export type Level43Config = {
   attempts: number;
 };
 export type Level43SubmitResult = { correct: boolean; attempts: number; message: string };
+export type Level43HintResult = { hint: string; hintsUsed: number };
 
 type ApiResponse<T> = { success: boolean; message?: string; error?: string; data: T };
 
@@ -64,4 +65,11 @@ export const submitLevel43Drop = (
   request<Level43SubmitResult>(`${PREFIX}/submit`, {
     method: 'POST',
     body: JSON.stringify({ playerId, item, target, x, y }),
+  });
+
+// hint text comes from the backend and is saved in the database
+export const requestLevel43Hint = (playerId: string | number) =>
+  request<Level43HintResult>(`${PREFIX}/hint`, {
+    method: 'POST',
+    body: JSON.stringify({ playerId }),
   });

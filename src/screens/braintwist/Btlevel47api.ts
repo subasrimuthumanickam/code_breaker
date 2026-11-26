@@ -1,5 +1,5 @@
-import { Platform } from 'react-native';
 
+import { Platform } from 'react-native';
 
 const LAN_IP: string | null = null;
 const HOST = LAN_IP ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
@@ -13,7 +13,6 @@ export interface NumberItem {
 export interface Level47Data {
   id: number;
   question: string;
-  hint: string;
   items: NumberItem[]; // already in display order (top -> bottom)
 }
 
@@ -22,6 +21,11 @@ export interface CheckResult {
   valid: boolean; // sequence so far is right
   count: number;
   message: string;
+}
+
+export interface Level47HintResult {
+  hint: string;
+  hintsUsed: number;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -61,4 +65,13 @@ export async function checkLevel47(clickedIds: string[]): Promise<CheckResult> {
 export async function fetchLevel47Solution(): Promise<string[]> {
   const json = await request<{ data: { solutionIds: string[] } }>('/solution');
   return json.data.solutionIds;
+}
+
+// hint text comes from the backend and is saved in the database
+export async function requestLevel47Hint(playerId: string | number): Promise<Level47HintResult> {
+  const json = await request<{ data: Level47HintResult }>('/hint', {
+    method: 'POST',
+    body: JSON.stringify({ playerId }),
+  });
+  return json.data;
 }

@@ -1,5 +1,5 @@
 
-const db = require('../db');   // FIX: Level 12-la "pool" nu irundhadhu, adhaan "db is not defined"
+const db = require('../db');   
 
 const LEVEL = 15;
 const CODE_LENGTH = 4;

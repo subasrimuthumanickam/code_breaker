@@ -1,6 +1,4 @@
-// Level 28 API: every call sends JSON to the backend and gets JSON back.
-// IMPORTANT: use the SAME base url as Btlevel27api.ts
-// (localhost works on the web; on a phone use your computer's LAN ip, e.g. http://192.168.1.5:4000/api/braintwist)
+
 const API_BASE = 'http://localhost:4000/api/braintwist';
 
 export type Level28View = {

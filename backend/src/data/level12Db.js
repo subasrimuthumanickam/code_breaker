@@ -1,4 +1,4 @@
-const db = require("../db");      // example, unga path vera irukkum
+const db = require("../db");      
 
 const LEVEL = 12;
 

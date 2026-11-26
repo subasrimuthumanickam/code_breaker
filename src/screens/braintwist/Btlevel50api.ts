@@ -1,5 +1,5 @@
-import { Platform } from 'react-native';
 
+import { Platform } from 'react-native';
 
 const LAN_IP: string | null = null;
 const HOST = LAN_IP ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
@@ -18,6 +18,13 @@ export type Level50Info = {
   solved: boolean;
   cluesUsed: number;
   error?: string;
+};
+
+export type ProgressRes = {
+  ok: boolean;
+  stage: 'start' | 'two_on';
+  bulbs: number[];
+  hint: string; // '' when there is nothing to show
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -42,6 +49,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const fetchLevel50Info = (playerId: string) =>
   request<Level50Info>(`/info?playerId=${encodeURIComponent(playerId)}`);
+
+// sent every time two bulbs become ON -> backend saves it and returns the hint
+export const reportLevel50Progress = (playerId: string, moves: Move[]) =>
+  request<ProgressRes>('/progress', {
+    method: 'POST',
+    body: JSON.stringify({ playerId, moves }),
+  });
 
 export const submitLevel50Answer = (playerId: string, moves: Move[], dragged: boolean) =>
   request<{ ok: boolean; correct: boolean; reward: number; bulbs: number[] }>('/answer', {

@@ -2,24 +2,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   LayoutChangeEvent,
+  Modal,
   Platform,
   Pressable,
   SafeAreaView,
+  StatusBar,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
-import {
-  checkLevel47,
-  fetchLevel47,
-  fetchLevel47Solution,
-  Level47Data,
-  NumberItem,
-} from './Btlevel47api';
+import { Garden } from './Btlevel2screen';
+import { checkLevel47, fetchLevel47, requestLevel47Hint, Level47Data } from './Btlevel47api';
 
-type Status = 'idle' | 'checking' | 'correct' | 'wrong' | 'demo';
+type Status = 'idle' | 'checking' | 'correct' | 'wrong';
 
 interface Props {
   playerId?: number | string;
@@ -27,138 +24,21 @@ interface Props {
   setHints?: (n: number) => void;
   onExit?: () => void;
   onSettings?: () => void;
+  onWatchAd?: () => void;
   onComplete?: (r: { attempts: number; skipped: boolean }) => void;
 }
 
 const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' });
+const SKIP_COST = 50;
+const DEFAULT_HINT = "Don't follow the number line—start at the bottom and move upward.";
 
-/* ---------------- background scene ---------------- */
-const Cloud: React.FC<{ left?: string; right?: string; top: string; s: number }> = ({
-  left,
-  right,
-  top,
-  s,
-}) => (
-  <View style={{ position: 'absolute', left: left as any, right: right as any, top: top as any }}>
-    <View style={{ width: 90 * s, height: 28 * s, borderRadius: 14 * s, backgroundColor: '#fff' }} />
-    <View style={[art.puff, { width: 40 * s, height: 40 * s, left: 14 * s, top: -18 * s }]} />
-    <View style={[art.puff, { width: 30 * s, height: 30 * s, left: 46 * s, top: -12 * s }]} />
-  </View>
-);
-
-const Scene: React.FC<{ s: number }> = ({ s }) => (
-  <View style={StyleSheet.absoluteFill} pointerEvents="none">
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#A9DBF7' }]} />
-    <View style={art.pinkWall} />
-    <View style={art.floor} />
-
-    <View style={art.windowFrame}>
-      <View style={art.windowBarV} />
-      <View style={art.windowBarH} />
-      <View style={[art.hill, { width: 110 * s, height: 110 * s, borderRadius: 55 * s }]} />
-    </View>
-
-    <Cloud left="20%" top="6%" s={s * 0.8} />
-    <Cloud left="6%" top="17%" s={s * 0.7} />
-    <Cloud right="14%" top="13%" s={s * 0.9} />
-
-    <View style={[art.sunGlow, { width: 130 * s, height: 130 * s, borderRadius: 65 * s }]}>
-      <View style={{ width: 92 * s, height: 92 * s, borderRadius: 46 * s, backgroundColor: '#FFD84A' }} />
-    </View>
-
-    <View style={[art.shelf, { width: 120 * s, height: 250 * s }]}>
-      <View style={art.shelfTop} />
-      <View style={[art.bear, { width: 46 * s, height: 46 * s, borderRadius: 23 * s }]} />
-      <View style={[art.cup, { width: 28 * s, height: 32 * s }]} />
-      <View style={[art.bookV, { backgroundColor: '#E5457E', left: 62 * s, height: 44 * s }]} />
-      <View style={[art.bookV, { backgroundColor: '#7B54C9', left: 76 * s, height: 50 * s }]} />
-      <View style={[art.shelfMid, { top: 112 * s }]} />
-    </View>
-
-    <View style={[art.stackBook, { backgroundColor: '#5DC25A', bottom: '27%', width: 130 * s, height: 24 * s }]} />
-    <View style={[art.stackBook, { backgroundColor: '#3E8FF0', bottom: '23%', width: 130 * s, height: 24 * s }]} />
-    <View style={[art.stackBook, { backgroundColor: '#F25AA7', bottom: '19%', width: 130 * s, height: 24 * s }]} />
-    <View style={[art.car, { width: 110 * s, height: 32 * s, borderRadius: 10 * s }]}>
-      <View style={[art.carTop, { left: 22 * s, width: 50 * s, height: 20 * s, top: -15 * s }]} />
-    </View>
-  </View>
-);
-
-/* ---------------- lined-paper number list ---------------- */
-interface NumberListProps {
-  items: NumberItem[];
-  pickedIds: string[]; // in click order
-  onPick: (id: string) => void;
-  locked: boolean;
-  solved: boolean;
-  wrong: boolean;
-  rowH: number;
-  fontSize: number;
-}
-
-const NumberList: React.FC<NumberListProps> = ({
-  items,
-  pickedIds,
-  onPick,
-  locked,
-  solved,
-  wrong,
-  rowH,
-  fontSize,
-}) => (
-  <View style={art.list}>
-    {items.map((it) => {
-      const order = pickedIds.indexOf(it.id);
-      const picked = order >= 0;
-      // no green highlight: only show red when the answer is wrong
-      const bg = picked && wrong ? 'rgba(244,67,54,0.18)' : 'transparent';
-      const color = picked && wrong ? '#C62828' : '#10245e';
-      return (
-        <Pressable
-          key={it.id}
-          disabled={locked || picked}
-          onPress={() => onPick(it.id)}
-          style={[
-            art.row,
-            { height: rowH, backgroundColor: bg },
-            { userSelect: 'none', touchAction: 'manipulation' } as any,
-          ]}
-        >
-          {picked && (
-            <View
-              style={[
-                art.badge,
-                {
-                  width: rowH * 0.62,
-                  height: rowH * 0.62,
-                  borderRadius: rowH * 0.31,
-                  backgroundColor: wrong ? '#E57373' : '#FFB300',
-                },
-              ]}
-            >
-              <Text style={[art.badgeText, { fontSize: rowH * 0.34 }]}>{order + 1}</Text>
-            </View>
-          )}
-          <Text style={[art.num, { fontSize, color }]}>{it.value}</Text>
-        </Pressable>
-      );
-    })}
-  </View>
-);
-
-/* =====================  SCREEN  ===================== */
-const Btlevel47screen: React.FC<Props> = ({ hints, onExit, onSettings, onComplete }) => {
-  const win = useWindowDimensions();
-  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
-  const W = box?.w ?? win.width;
-  const H = box?.h ?? win.height;
-  const onLayoutBox = (e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    if (width > 0 && height > 0) setBox({ w: width, h: height });
-  };
+const Btlevel47screen: React.FC<Props> = ({
+  playerId, hints, setHints, onExit, onSettings, onWatchAd, onComplete,
+}) => {
+  const userId = String(playerId ?? 'guest');
+  const bal = Number(hints) || 0;
 
   const wrongCount = useRef(0);
-  const usedSolution = useRef(false);
   const finished = useRef(false);
   const complete = (skipped: boolean) => {
     if (finished.current) return;
@@ -171,6 +51,11 @@ const Btlevel47screen: React.FC<Props> = ({ hints, onExit, onSettings, onComplet
   const [picked, setPicked] = useState<string[]>([]);
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [listH, setListH] = useState(0);
+  const [hintOpen, setHintOpen] = useState(false);
+  const [hintText, setHintText] = useState(DEFAULT_HINT);
+  const [hintBusy, setHintBusy] = useState(false);
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const mounted = useRef(true);
@@ -184,14 +69,15 @@ const Btlevel47screen: React.FC<Props> = ({ hints, onExit, onSettings, onComplet
 
   useEffect(() => {
     mounted.current = true;
+    setError(null);
     fetchLevel47()
       .then(setLevel)
-      .catch((e) => setError(e.message || 'Server connect aagala'));
+      .catch((e) => setError(e.message || 'Cannot connect to the server'));
     return () => {
       mounted.current = false;
       clearTimers();
     };
-  }, []);
+  }, [reloadKey]);
 
   // called after every click: server tells if the sequence so far is right
   const verify = useCallback(async (ids: string[]) => {
@@ -214,7 +100,7 @@ const Btlevel47screen: React.FC<Props> = ({ hints, onExit, onSettings, onComplet
       }
     } catch (e: any) {
       if (!mounted.current) return;
-      setError(e.message || 'Server connect aagala');
+      setError(e.message || 'Cannot connect to the server');
       setPicked((p) => p.slice(0, -1));
       setStatus('idle');
     }
@@ -241,41 +127,54 @@ const Btlevel47screen: React.FC<Props> = ({ hints, onExit, onSettings, onComplet
     setError(null);
   };
 
-  const playSolution = async () => {
-    if (!level || status === 'demo' || status === 'checking') return;
-    clearTimers();
-    setPicked([]);
-    setStatus('demo');
-    usedSolution.current = true;
+  // Hint: frontend -> backend (saves to DB) -> JSON -> popup. Text only.
+  const onHint = async () => {
+    if (hintBusy || status === 'correct') return;
+    setHintBusy(true);
     try {
-      const ids = await fetchLevel47Solution();
-      ids.forEach((id, i) => {
-        later(() => {
-          setPicked((prev) => [...prev, id]);
-          if (i === ids.length - 1) later(() => setStatus('correct'), 700);
-        }, 600 + i * 650);
-      });
+      const r = await requestLevel47Hint(userId);
+      setHintText(r.hint || DEFAULT_HINT);
+      setHintOpen(true);
     } catch (e: any) {
-      setError(e.message || 'Server connect aagala');
-      setStatus('idle');
+      Alert.alert('Hint unavailable', e?.message || 'Please try again.');
+    } finally {
+      setHintBusy(false);
     }
   };
 
-  if (error && !level) {
-    return (
-      <View style={styles.root}>
-        <SafeAreaView style={styles.center}>
-          <Text style={styles.errorText}>{error}</Text>
-        </SafeAreaView>
-      </View>
-    );
-  }
+  const onSkip = () => {
+    if (status === 'correct') return;
+    if (bal < SKIP_COST) {
+      Alert.alert('Skip', `Need ${SKIP_COST} hints. You have ${bal}.`);
+      return;
+    }
+    setHints?.(bal - SKIP_COST);
+    complete(true);
+  };
+
+  const onListLayout = (e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    if (h > 0) setListH(h);
+  };
+
   if (!level) {
     return (
-      <View style={styles.root}>
-        <SafeAreaView style={styles.center}>
-          <ActivityIndicator size="large" />
-        </SafeAreaView>
+      <View style={[s.root, s.center]}>
+        <Garden />
+        {error ? (
+          <View style={s.errBox}>
+            <Text style={s.errTitle}>Cannot load Level 47</Text>
+            <Text style={s.errMsg}>{error}</Text>
+            <Pressable style={s.errBtn} onPress={() => setReloadKey((k) => k + 1)}>
+              <Text style={s.errBtnTxt}>RETRY</Text>
+            </Pressable>
+            <Pressable style={[s.errBtn, { backgroundColor: '#8EC9F2' }]} onPress={onExit}>
+              <Text style={s.errBtnTxt}>BACK</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <ActivityIndicator size="large" color="#fff" />
+        )}
       </View>
     );
   }
@@ -283,342 +182,231 @@ const Btlevel47screen: React.FC<Props> = ({ hints, onExit, onSettings, onComplet
   const solved = status === 'correct';
   const wrong = status === 'wrong';
   const locked = status !== 'idle';
-
-  /* ---------- layout maths ---------- */
-  const portrait = W < H;
-  const s = Math.max(0.7, Math.min(W / 1000, H / 600, 1.3));
-
-  const btn = 56 * s;
-  const signW = Math.min(330 * s, W * 0.5);
-  const signH = 62 * s;
-
-  const toolbarH = 118 * s;
-  const toolbarW = Math.min(portrait ? W * 0.94 : W * 0.66, 980);
-  const toolbarBottom = Math.max(8, H * 0.035);
-  const toolbarTop = H - toolbarBottom - toolbarH;
-
-  const cardTop = Math.max(signH + 30 * s, H * 0.15);
-  const cardW = Math.min(portrait ? W * 0.94 : W * 0.78, 1000);
-  const cardH = Math.max(160, toolbarTop - 12 - cardTop);
-
-  const qFont = Math.max(16, Math.min(30, cardW * 0.036, cardH * 0.1));
-  const qH = qFont * 1.5 + 14;
-  const infoH = 46 * s;
-  const innerPad = 10;
-  const listAreaH = cardH - innerPad * 2 - qH - infoH - 8;
   const n = level.items.length;
-  const rowH = Math.max(30, Math.min(listAreaH / n, 64 * s));
+  const rowH = listH > 0 ? Math.max(30, Math.min(listH / n, 64)) : 44;
   const numFont = Math.max(18, Math.min(34, rowH * 0.55));
-  const circle = 64 * s;
-
   const showError = status === 'idle' && !!error;
 
   return (
-    <View style={styles.root}>
-      <Scene s={s} />
-      <SafeAreaView style={StyleSheet.absoluteFill}>
-        <View style={{ flex: 1 }} onLayout={onLayoutBox}>
-          {/* top bar */}
-          <View style={[styles.abs, { left: 14, top: 10, flexDirection: 'row' }]}>
-            {onExit ? (
-              <Pressable onPress={onExit} style={[styles.roundBtn, { width: btn, height: btn, borderRadius: btn / 2 }]}>
-                <Text style={{ fontSize: 24 * s }}>🏠</Text>
-              </Pressable>
-            ) : (
-              <View style={[styles.roundBtn, { width: btn, height: btn, borderRadius: btn / 2 }]} />
-            )}
-            <Pressable
-              onPress={onSettings}
-              style={[styles.roundBtn, { width: btn, height: btn, borderRadius: btn / 2, marginLeft: 10 }]}
-            >
-              <Text style={{ fontSize: 24 * s }}>⚙️</Text>
-            </Pressable>
+    <SafeAreaView style={s.root}>
+      <StatusBar barStyle="light-content" />
+
+      {/* Level 1 background */}
+      <Garden />
+
+      {/* top bar */}
+      <View style={s.topRow}>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <Pressable style={s.round} onPress={onExit}><Text style={s.roundTxt}>🏠</Text></Pressable>
+          <Pressable style={s.round} onPress={onSettings}><Text style={s.roundTxt}>⚙️</Text></Pressable>
+        </View>
+
+        <View style={s.signWrap}>
+          <View style={s.chains}>
+            <View style={s.chain} /><View style={s.chain} />
           </View>
-
-          {/* hanging sign */}
-          <View style={[styles.abs, { left: (W - signW) / 2, top: 0, width: signW, alignItems: 'center' }]}>
-            <View style={[styles.rope, { left: signW * 0.2 }]} />
-            <View style={[styles.rope, { right: signW * 0.2 }]} />
-            <View style={[styles.sign, { width: signW, height: signH, marginTop: 20 * s }]}>
-              <View style={[styles.leaf, { left: -10, transform: [{ rotate: '-35deg' }] }]} />
-              <View style={[styles.leaf, { right: -10, transform: [{ rotate: '35deg' }] }]} />
-              <Text style={[styles.signArrow, { fontSize: 32 * s }]}>‹</Text>
-              <Text style={[styles.signText, { fontSize: 30 * s }]} numberOfLines={1}>
-                LEVEL {level.id}
-              </Text>
-              <Text style={[styles.signArrow, { fontSize: 32 * s }]}>›</Text>
-            </View>
-          </View>
-
-          {/* hint pill */}
-          <View
-            style={[
-              styles.abs,
-              styles.hintPill,
-              { right: 14, top: 12, height: 46 * s, minWidth: 96 * s, borderRadius: 23 * s },
-            ]}
-          >
-            <Text style={[styles.hintText, { fontSize: 22 * s }]}>{String(hints ?? '0')}</Text>
-            <Text style={{ fontSize: 20 * s }}>💡</Text>
-          </View>
-
-          {/* paper card */}
-          <View
-            style={[
-              styles.abs,
-              styles.cardOuter,
-              { left: (W - cardW) / 2, top: cardTop, width: cardW, height: cardH, padding: innerPad - 4 },
-            ]}
-          >
-            <View style={styles.card}>
-              <Text style={[styles.question, { fontSize: qFont, marginTop: 10 }]} numberOfLines={2}>
-                {level.question}
-              </Text>
-
-              <View style={[styles.listArea, { top: qH, bottom: infoH }]}>
-                <View style={[styles.topLine]} />
-                <NumberList
-                  items={level.items}
-                  pickedIds={picked}
-                  onPick={handlePick}
-                  locked={locked}
-                  solved={solved}
-                  wrong={wrong}
-                  rowH={rowH}
-                  fontSize={numFont}
-                />
-              </View>
-
-              <View style={[styles.infoRow, { height: infoH }]}>
-                <Pressable onPress={undo} style={styles.miniBtn}>
-                  <Text style={styles.miniBtnText}>Undo</Text>
-                </Pressable>
-                <Text
-                  style={[styles.counter, wrong && { color: '#D32F2F' }, solved && { color: '#2E9B3E' }]}
-                  numberOfLines={1}
-                >
-                  {showError
-                    ? error
-                    : wrong
-                    ? 'Wrong! Try again'
-                    : `Clicked ${picked.length}/${n}${solved ? '  ✔' : ''}`}
-                </Text>
-                <Pressable onPress={reset} style={styles.miniBtn}>
-                  <Text style={styles.miniBtnText}>Reset</Text>
-                </Pressable>
-              </View>
-
-              {solved && usedSolution.current && (
-                <Pressable style={styles.nextBtn} onPress={() => complete(true)}>
-                  <Text style={styles.nextText}>Next ▶</Text>
-                </Pressable>
-              )}
-            </View>
-          </View>
-
-          {/* bottom toolbar */}
-          <View
-            style={[
-              styles.abs,
-              styles.toolbar,
-              { left: (W - toolbarW) / 2, top: toolbarTop, width: toolbarW, height: toolbarH },
-            ]}
-          >
-            <View style={styles.tool}>
-              <Text style={[styles.toolLabel, { fontSize: 15 * s }]}>💡 x25</Text>
-              <Pressable
-                onPress={playSolution}
-                style={[styles.toolCircle, { width: circle, height: circle, borderRadius: circle / 2, backgroundColor: '#BFE3FA' }]}
-              >
-                <Text style={{ fontSize: 28 * s }}>🔍</Text>
-              </Pressable>
-            </View>
-            <View style={styles.tool}>
-              <Text style={[styles.toolLabel, { fontSize: 15 * s }]}> </Text>
-              <Pressable style={{ width: circle, height: circle, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 32 * s }}>🎁</Text>
-              </Pressable>
-            </View>
-            <View style={styles.tool}>
-              <Text style={[styles.toolLabel, { fontSize: 15 * s }]}>💡 +75</Text>
-              <Pressable style={{ width: circle, height: circle, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 32 * s }}>🎬</Text>
-              </Pressable>
-            </View>
-            <View style={styles.tool}>
-              <Text style={[styles.toolLabel, { fontSize: 15 * s }]}>💡 +50</Text>
-              <Pressable
-                onPress={() => complete(true)}
-                style={[styles.toolCircle, { width: circle, height: circle, borderRadius: circle / 2, backgroundColor: '#FFC2CF' }]}
-              >
-                <Text style={{ fontSize: 28 * s }}>⏭</Text>
-              </Pressable>
-            </View>
+          <View style={s.sign}>
+            <Text style={s.arrow}>‹</Text>
+            <Text style={s.levelTxt}>LEVEL {level.id}</Text>
+            <Text style={s.arrow}>›</Text>
           </View>
         </View>
-      </SafeAreaView>
-    </View>
+
+        <View style={s.bulbPill}>
+          <Text style={s.bulbTxt}>{bal}</Text>
+          <Text style={{ fontSize: 20 }}>💡</Text>
+        </View>
+      </View>
+
+      {/* question */}
+      <View style={s.questionBar}>
+        <Text style={s.questionTxt}>{level.question}</Text>
+      </View>
+
+      {/* main card: number list */}
+      <View style={s.card}>
+        <View style={s.listArea} onLayout={onListLayout}>
+          <View style={s.topLine} />
+          {level.items.map((it) => {
+            const order = picked.indexOf(it.id);
+            const isPicked = order >= 0;
+            const bg = isPicked && wrong ? 'rgba(244,67,54,0.18)' : 'transparent';
+            const color = isPicked && wrong ? '#C62828' : NAVY;
+            return (
+              <Pressable
+                key={it.id}
+                disabled={locked || isPicked}
+                onPress={() => handlePick(it.id)}
+                style={[s.row, { height: rowH, backgroundColor: bg }]}
+              >
+                {isPicked && (
+                  <View
+                    style={[
+                      s.badge,
+                      {
+                        width: rowH * 0.62,
+                        height: rowH * 0.62,
+                        borderRadius: rowH * 0.31,
+                        backgroundColor: wrong ? '#E57373' : '#FFB300',
+                      },
+                    ]}
+                  >
+                    <Text style={[s.badgeText, { fontSize: rowH * 0.34 }]}>{order + 1}</Text>
+                  </View>
+                )}
+                <Text style={[s.num, { fontSize: numFont, color }]}>{it.value}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={s.infoRow}>
+          <Pressable onPress={undo} style={s.miniBtn}>
+            <Text style={s.miniBtnText}>Undo</Text>
+          </Pressable>
+          <Text
+            style={[s.counter, (wrong || showError) && { color: '#D32F2F' }, solved && { color: '#2E9B3E' }]}
+            numberOfLines={1}
+          >
+            {showError
+              ? error
+              : wrong
+              ? 'Wrong! Try again'
+              : `Clicked ${picked.length}/${n}${solved ? '  ✔' : ''}`}
+          </Text>
+          <Pressable onPress={reset} style={s.miniBtn}>
+            <Text style={s.miniBtnText}>Reset</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* bottom wooden panel */}
+      <View style={s.mat}>
+        <View style={[s.screw, { top: 9, left: 12 }]} />
+        <View style={[s.screw, { top: 9, right: 12 }]} />
+        <View style={[s.screw, { bottom: 9, left: 12 }]} />
+        <View style={[s.screw, { bottom: 9, right: 12 }]} />
+
+        {/* Hint */}
+        <View style={s.matItem}>
+          <Pressable
+            style={[s.circle, { backgroundColor: '#8DB63C', borderColor: '#E8DFC9' }, hintBusy && { opacity: 0.6 }]}
+            onPress={onHint}
+            disabled={hintBusy}
+          >
+            {hintBusy ? <ActivityIndicator color={NAVY} /> : <Text style={{ fontSize: 28 }}>🔍</Text>}
+          </Pressable>
+          <View style={[s.chip, { opacity: 0 }]}><Text style={s.chipTxt}>.</Text></View>
+        </View>
+
+        {/* Watch video */}
+        <View style={s.matItem}>
+          <Pressable style={[s.circle, { backgroundColor: '#E8DFC9', borderColor: '#E8DFC9' }]} onPress={onWatchAd}>
+            <View style={s.videoBox}><Text style={{ color: '#7B5BD6', fontSize: 14 }}>▶</Text></View>
+          </Pressable>
+          <View style={s.chip}><Text style={s.chipTxt}>🪙 +75</Text></View>
+        </View>
+
+        {/* Skip */}
+        <View style={s.matItem}>
+          <Pressable style={[s.circle, { backgroundColor: '#C6354F', borderColor: '#E8DFC9' }]} onPress={onSkip}>
+            <Text style={{ fontSize: 26, color: '#3A0A18' }}>⏭</Text>
+          </Pressable>
+          <View style={s.chip}><Text style={s.chipTxt}>💡 {SKIP_COST}</Text></View>
+        </View>
+      </View>
+
+      {/* HINTS modal (same look as Level 1) */}
+      <Modal visible={hintOpen} transparent animationType="fade" onRequestClose={() => setHintOpen(false)}>
+        <Pressable style={s.modalBg} onPress={() => setHintOpen(false)}>
+          <Pressable style={s.modalBox} onPress={() => {}}>
+            <Text style={s.modalTitle}>HINTS</Text>
+            <Pressable style={s.closeBtn} onPress={() => setHintOpen(false)} hitSlop={10}>
+              <Text style={s.closeTxt}>✕</Text>
+            </Pressable>
+
+            <View style={s.hintCard}>
+              <View style={s.hintNum}><Text style={s.hintNumTxt}>1</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.hintHead}>Hint 1</Text>
+                <Text style={s.hintBody}>{hintText}</Text>
+              </View>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </SafeAreaView>
   );
 };
 
 export default Btlevel47screen;
 
-/* ---------- styles: scene + number list ---------- */
-const art = StyleSheet.create({
-  pinkWall: { position: 'absolute', left: 0, right: 0, top: '76%', height: '8%', backgroundColor: '#F7C6D6' },
-  floor: { position: 'absolute', left: 0, right: 0, top: '82%', bottom: 0, backgroundColor: '#F2C98A' },
-  windowFrame: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    width: '15%',
-    height: '56%',
-    borderRightWidth: 8,
-    borderBottomWidth: 16,
-    borderColor: '#F0A748',
-    overflow: 'hidden',
-  },
-  windowBarV: { position: 'absolute', left: '30%', top: 0, bottom: 0, width: 8, backgroundColor: '#F0A748' },
-  windowBarH: { position: 'absolute', top: '56%', left: 0, right: 0, height: 8, backgroundColor: '#F0A748' },
-  hill: { position: 'absolute', bottom: -40, left: 10, backgroundColor: '#5FC66B' },
-  puff: { position: 'absolute', backgroundColor: '#fff', borderRadius: 40 },
-  sunGlow: {
-    position: 'absolute',
-    right: '1%',
-    top: '9%',
-    backgroundColor: 'rgba(255,245,170,0.7)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shelf: { position: 'absolute', right: 0, bottom: '14%', backgroundColor: '#F4B259', borderTopLeftRadius: 8 },
-  shelfTop: { position: 'absolute', top: -8, left: -6, right: 0, height: 10, backgroundColor: '#F7C46E', borderRadius: 4 },
-  bear: { position: 'absolute', top: 22, left: 12, backgroundColor: '#8B5E3C' },
-  cup: { position: 'absolute', top: 44, left: 62, backgroundColor: '#FFD83B' },
-  bookV: { position: 'absolute', top: 34, width: 11 },
-  shelfMid: { position: 'absolute', left: 0, right: 0, height: 8, backgroundColor: '#F7C46E' },
-  stackBook: { position: 'absolute', left: 0, borderTopRightRadius: 6, borderBottomRightRadius: 6 },
-  car: { position: 'absolute', left: 0, bottom: '9%', backgroundColor: '#3E8FF0' },
-  carTop: { position: 'absolute', backgroundColor: '#2D7BE0', borderRadius: 8 },
+const BROWN = '#B5651D';
+const SIGN = '#8A5530';
+const WOOD = '#C97A33';
+const WOOD_DARK = '#6E4120';
+const CREAM = '#F3E6D2';
+const NAVY = '#16295C';
+const ORANGE = '#E8902F';
 
-  list: { width: '100%' },
-  row: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 1.5,
-    borderBottomColor: '#C9DDF0',
-  },
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#4FA3E3', overflow: 'hidden' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+
+  errBox: { width: '80%', backgroundColor: '#FAF0DF', borderRadius: 22, padding: 22, alignItems: 'center', borderWidth: 5, borderColor: ORANGE },
+  errTitle: { fontSize: 22, fontWeight: '900', color: NAVY },
+  errMsg: { fontSize: 14, color: NAVY, marginVertical: 10, textAlign: 'center' },
+  errBtn: { marginTop: 8, backgroundColor: BROWN, borderRadius: 18, paddingHorizontal: 28, paddingVertical: 10 },
+  errBtnTxt: { fontWeight: '900', color: '#fff', fontSize: 16 },
+
+  // top bar
+  topRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 12 },
+  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#E5A82E', borderWidth: 3, borderColor: '#8A5A12', alignItems: 'center', justifyContent: 'center' },
+  roundTxt: { fontSize: 18 },
+  signWrap: { alignItems: 'center' },
+  chains: { flexDirection: 'row', gap: 90, height: 14 },
+  chain: { width: 3, height: 14, backgroundColor: '#4A4A4A' },
+  sign: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: SIGN, borderRadius: 8, borderWidth: 3, borderColor: '#6A3F20', paddingHorizontal: 16, paddingVertical: 6 },
+  levelTxt: { color: '#E9D7BD', fontSize: 20, fontWeight: '900', letterSpacing: 1 },
+  arrow: { color: '#E5A82E', fontSize: 22, fontWeight: '900' },
+  bulbPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#E3E0DC', borderRadius: 18, borderWidth: 2, borderColor: '#F3F0EC', paddingHorizontal: 12, height: 36, marginTop: 4 },
+  bulbTxt: { fontSize: 20, fontWeight: '900', color: '#111' },
+
+  // question
+  questionBar: { marginHorizontal: 20, marginTop: 14, backgroundColor: '#E3DDD6', borderRadius: 26, borderWidth: 2, borderColor: '#EFEAE4', paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
+  questionTxt: { fontSize: 19, fontStyle: 'italic', fontFamily: SERIF, color: NAVY, textAlign: 'center' },
+
+  // card
+  card: { flex: 1, marginHorizontal: 16, marginTop: 10, backgroundColor: CREAM, borderRadius: 24, borderWidth: 4, borderColor: BROWN, paddingTop: 8, paddingBottom: 10, paddingHorizontal: 12 },
+  listArea: { flex: 1, justifyContent: 'center' },
+  topLine: { height: 1.5, backgroundColor: '#D9C9B0', width: '100%' },
+  row: { width: '100%', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1.5, borderBottomColor: '#D9C9B0' },
   num: { fontWeight: '500', textAlign: 'center' },
   badge: { position: 'absolute', left: '12%', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontWeight: '900' },
-});
+  infoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
+  counter: { flex: 1, textAlign: 'center', fontSize: 16, color: NAVY, fontWeight: '800', marginHorizontal: 6 },
+  miniBtn: { backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 18, borderWidth: 3, borderColor: BROWN },
+  miniBtnText: { fontSize: 14, fontWeight: '800', color: NAVY },
 
-/* ---------- styles: screen ---------- */
-const styles = StyleSheet.create({
-  root: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    overflow: 'hidden',
-    backgroundColor: '#A9DBF7',
-  },
-  abs: { position: 'absolute' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  errorText: { color: '#B00020', fontSize: 16 },
+  // wooden panel
+  mat: { marginHorizontal: 12, marginTop: 10, marginBottom: 12, backgroundColor: WOOD, borderRadius: 30, borderWidth: 5, borderColor: WOOD_DARK, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-evenly' },
+  screw: { position: 'absolute', width: 8, height: 8, borderRadius: 4, backgroundColor: WOOD_DARK },
+  matItem: { alignItems: 'center' },
+  circle: { width: 62, height: 62, borderRadius: 31, borderWidth: 4, alignItems: 'center', justifyContent: 'center', elevation: 4 },
+  videoBox: { width: 28, height: 22, borderRadius: 3, borderWidth: 2, borderColor: '#3A2A6B', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  chip: { marginTop: 8, backgroundColor: '#7A4A22', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 3 },
+  chipTxt: { color: '#F6E6C6', fontWeight: '900', fontSize: 15 },
 
-  roundBtn: {
-    backgroundColor: '#FFE23B',
-    borderWidth: 3,
-    borderColor: '#10245e',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rope: { position: 'absolute', top: 0, width: 3, height: 28, backgroundColor: '#6b4a2b' },
-  sign: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#C9801F',
-    borderWidth: 3,
-    borderColor: '#E8A23A',
-    borderRadius: 6,
-  },
-  leaf: { position: 'absolute', top: -14, width: 26, height: 14, borderRadius: 8, backgroundColor: '#5FC66B' },
-  signArrow: { color: '#FFE23B', fontWeight: '900', marginHorizontal: 6, marginTop: -4 },
-  signText: { color: '#fff', fontWeight: '900', letterSpacing: 1 },
-  hintPill: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 3,
-    borderColor: '#BFDDF7',
-  },
-  hintText: { fontWeight: '900', color: '#10245e', marginRight: 8 },
-
-  cardOuter: {
-    borderRadius: 36,
-    borderWidth: 4,
-    borderColor: '#BFDDF7',
-    backgroundColor: 'rgba(191,221,247,0.55)',
-  },
-  card: { flex: 1, backgroundColor: '#FBF1DD', borderRadius: 28, alignItems: 'center', overflow: 'hidden' },
-  question: { fontFamily: SERIF, fontStyle: 'italic', color: '#1E3A8A', textAlign: 'center', paddingHorizontal: 12 },
-  listArea: { position: 'absolute', left: 24, right: 24, justifyContent: 'center' },
-  topLine: { height: 1.5, backgroundColor: '#C9DDF0', width: '100%' },
-  infoRow: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-  },
-  counter: { flex: 1, textAlign: 'center', fontSize: 16, color: '#1E3A8A', fontWeight: '800', marginHorizontal: 6 },
-  miniBtn: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: '#BFDDF7',
-  },
-  miniBtnText: { fontSize: 14, fontWeight: '800', color: '#1E3A8A' },
-  nextBtn: {
-    position: 'absolute',
-    top: 10,
-    right: 14,
-    backgroundColor: '#8BE08B',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 3,
-    borderColor: '#10245e',
-  },
-  nextText: { fontSize: 15, fontWeight: '800', color: '#10245e' },
-
-  toolbar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-around',
-    backgroundColor: '#FBF1DD',
-    borderWidth: 4,
-    borderColor: '#BFDDF7',
-    borderRadius: 44,
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-  },
-  tool: { alignItems: 'center' },
-  toolLabel: { fontWeight: '900', color: '#10245e', marginBottom: 2 },
-  toolCircle: {
-    borderWidth: 3,
-    borderColor: '#10245e',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // hint modal
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 36 },
+  modalBox: { alignSelf: 'stretch', backgroundColor: '#FAF0DF', borderRadius: 28, borderWidth: 6, borderColor: ORANGE, paddingTop: 20, paddingBottom: 22, paddingHorizontal: 20 },
+  modalTitle: { textAlign: 'center', fontSize: 28, fontWeight: '900', color: NAVY, marginBottom: 16 },
+  closeBtn: { position: 'absolute', top: 12, right: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFD93B', borderWidth: 2, borderColor: '#222', alignItems: 'center', justifyContent: 'center' },
+  closeTxt: { color: '#E8404F', fontSize: 20, fontWeight: '900' },
+  hintCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 22, borderWidth: 3, borderColor: '#3FC95A', paddingVertical: 16, paddingHorizontal: 14 },
+  hintNum: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#C0672A', alignItems: 'center', justifyContent: 'center' },
+  hintNumTxt: { color: '#fff', fontSize: 28, fontWeight: '900' },
+  hintHead: { fontSize: 19, fontWeight: '900', color: '#C0672A', marginBottom: 2 },
+  hintBody: { fontSize: 16, fontStyle: 'italic', fontFamily: SERIF, color: NAVY, lineHeight: 21 },
 });

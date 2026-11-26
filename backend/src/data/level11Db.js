@@ -3,7 +3,7 @@ const LEVEL = {
   n: 11,
   question: "What comes once in a minute, twice in a moment, but never in a thousand years?",
   input: "text",
-  maxDigits: 30,          // frontend uses this as the max text length
+  maxDigits: 30,          
   hintCost: 50,
   skipCost: 100,
   hints: [

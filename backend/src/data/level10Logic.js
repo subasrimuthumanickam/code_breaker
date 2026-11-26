@@ -20,7 +20,7 @@ const status = (b) => {
   return 'play';
 };
 
-// the square that completes a line for player p (or -1)
+
 const completing = (b, p) => {
   for (const l of LINES) {
     const v = l.map((i) => b[i]);

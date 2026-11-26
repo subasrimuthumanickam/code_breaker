@@ -1,7 +1,6 @@
 
 const mysql = require('mysql2/promise');
 
-// same database as the other levels (level41 uses "code_breaker")
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'root',
@@ -11,16 +10,13 @@ const pool = mysql.createPool({
   connectionLimit: 10,
 });
 
-// Play area is 320 x 340. Coordinates are relative to it.
 const LAYOUT = {
   area: { w: 320, h: 340 },
-  banana: { x: 110, y: 6, w: 100, h: 84 }, // bunch of bananas
+  banana: { x: 110, y: 6, w: 100, h: 84 },
   wire: { y: 112, h: 76 },
   monkey: { x: 100, y: 205, w: 120, h: 130 },
 };
 
-// Trick: the ONLY correct place is the word "monkey" inside the question text.
-// Dropping the bananas on the drawn monkey (or anywhere else) is wrong.
 function isFed(item, target) {
   return item === 'banana' && target === 'monkey_word';
 }
@@ -45,6 +41,15 @@ async function initLevel43Tables() {
       attempts INT NOT NULL DEFAULT 0,
       completed_at TIMESTAMP NULL,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS braintwist_level43_hints (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      player_id VARCHAR(64) NOT NULL,
+      hint_text VARCHAR(255) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_l43_hint_player (player_id)
     )
   `);
 }
@@ -84,6 +89,18 @@ async function getProgress(playerId) {
   return rows[0] || { completed: 0, attempts: 0 };
 }
 
+async function saveHint(playerId, hintText) {
+  await pool.query(
+    'INSERT INTO braintwist_level43_hints (player_id, hint_text) VALUES (?, ?)',
+    [playerId, hintText]
+  );
+  const [[row]] = await pool.query(
+    'SELECT COUNT(*) AS n FROM braintwist_level43_hints WHERE player_id = ?',
+    [playerId]
+  );
+  return row.n;
+}
+
 module.exports = {
   pool,
   LAYOUT,
@@ -91,4 +108,5 @@ module.exports = {
   initLevel43Tables,
   saveAttempt,
   getProgress,
+  saveHint,
 };

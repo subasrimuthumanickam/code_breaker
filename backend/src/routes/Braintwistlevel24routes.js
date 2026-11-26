@@ -3,9 +3,7 @@ const express = require("express");
 const router = express.Router();
 const level24Db = require("../data/level24Db");
 
-// Level 24 - younger sister's age.
-// Progress is saved by the normal level-complete flow (map routes);
-// only the hint is stored/logged in the database.
+
 const QUESTION =
   "When I was 4 years old, my younger sister was half my age. If I am now 20 years old, how old is my younger sister?";
 
@@ -16,7 +14,6 @@ const OPTIONS = [
 ];
 const CORRECT = "C"; // sister is 2 years younger -> 20 - 2 = 18
 
-// make sure the hint tables exist when the server starts
 level24Db.ensureTables().catch((e) => console.log("[L24] table setup failed:", e.message));
 
 router.post("/start", (req, res) => {
